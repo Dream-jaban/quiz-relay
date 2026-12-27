@@ -46,7 +46,7 @@ function play() {
     : D.sets.length ? `<div class="line" style="margin-top:12px"><select id="pickset">${D.sets.map(x => `<option value="${x.id}" ${x.id === o.set ? 'selected' : ''}>${esc(x.name)} (${x.items.length}문제)</option>`).join('')}</select><button class="btn" data-act="tab" data-v="sets">고치기</button></div>${few ? `<p class="bad">${s.items.length}문제뿐이라 같은 문제가 여러 번 나와요. 30문제쯤 있으면 좋아요.</p>` : ''}` : '<p>아직 문제 묶음이 없어요. 위의 문제 묶음 탭에서 만들어 주세요.</p>'}</div>
   <div style="margin-top:18px"><button class="btn main" data-act="new" style="font-size:24px;padding:12px 40px">게임 준비하기</button></div>`;
 }
-function rounds() { const k = o.mins * 60 / o.turn, big = Math.max(...o.sizes); return `차례가 ${k}번 와요. ${big > k ? `<span class="bad">${big}명 모둠은 못 하는 학생이 생겨요.</span>` : k % big ? `${big}명 모둠은 ${Math.floor(k / big)}번씩 하고 앞 번호가 한 번 더 해요.` : `${big}명 모둠은 ${k / big}번씩 해요.`}`; }
+function rounds() { const k = o.mins * 60 / o.turn, big = Math.max(...o.sizes); return `모둠당 ${k}번의 턴이 주어져요. ${big > k ? `<span class="bad">${big}명 모둠은 못 하는 학생이 생겨요.</span>` : k % big ? `${big}명 모둠은 ${Math.floor(k / big)}번씩 하고 앞 번호가 한 번 더 해요.` : `${big}명 모둠은 ${k / big}번씩 해요.`}`; }
 // 생성형 AI에 붙여넣을 글. 표의 제목은 parseItems가 읽는 이름과 같아야 한다
 function aiText() {
   const { sub, unit, n, kind } = ai, math = /수학/.test(sub), mix = kind === 'mix', pickN = Math.round(n / 3);
