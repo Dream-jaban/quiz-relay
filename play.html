@@ -36,9 +36,9 @@
 </style></head><body>
 <div class="screen"><div class="stage" id="stage"></div></div><div id="say" role="status" hidden></div>
 <script src="lib/firebase-app-compat.js"></script><script src="lib/firebase-auth-compat.js"></script><script src="lib/firebase-database-compat.js"></script><script src="config.js"></script><script src="js/net.js"></script>
-<script src="js/common.js"></script><script src="js/sound.js"></script><script src="js/fire.js"></script><script src="js/guest.js"></script>
+<script src="js/common.js"></script><script src="js/sound.js"></script><script src="js/fire.js"></script><script src="js/fx.js"></script><script src="js/guest.js"></script>
 <script>
-let v = null, off = 0, drawn = '', frame = '', swapAt = -1, shownTurn = null, res = null, lostSeen = null, own = null, val = { a: '', w: '', n: '', d: '' }, slot = 'n', askKey = '', busy = false, ended = false, bad = 0;
+let v = null, off = 0, drawn = '', frame = '', swapAt = -1, shownTurn = null, res = null, lostSeen = null, val = { a: '', w: '', n: '', d: '' }, slot = 'n', askKey = '', busy = false, ended = false, bad = 0;
 // 소식 사이에도 시계가 부드럽게 가도록 받은 때부터 흐른 시간을 더한다
 const run = () => v?.phase === 'run', el = () => v.el + (run() ? performance.now() - off : 0), me = () => v.teams[v.me.team];
 function turn() { const e = Math.max(0, Math.min(el(), v.dur - 1)), T = v.turnSec * 1000, k = Math.floor(e / T); return { k, left: Math.min(T - e % T, v.dur - e), last: (k + 1) * T >= v.dur, no: k % me().size + 1, next: (k + 1) % me().size + 1 }; }
@@ -52,7 +52,7 @@ function take(j) {
 }
 async function send(act, body) { if (busy) return; busy = true; const j = await Guest.send(act, body); busy = false; return take(j); }
 
-const top1 = () => { const t = v.me.team; return `<div class="bar" style="--c:${COLORS[t]};background:${COLORS[t]};color:${fg(t)}"><span class="nm">${mark(t, 34)}${esc(me().name)}</span><span id="pt">${me().score}점</span><span class="sp"></span><span id="left"></span><button class="btn" data-act="full" style="font-size:20px">크게 보기</button></div>`; };
+const top1 = () => { const t = v.me.team; return `<div class="bar" style="--c:${COLORS[t]};background:${COLORS[t]};color:${fg(t)}"><span class="nm">${mark(t, 34)}${esc(me().name)}</span><span id="pt" data-pt="${t}" style="display:inline-block">${me().score}점</span><span class="sp"></span><span id="left"></span><button class="btn" data-act="full" style="font-size:20px">크게 보기</button></div>`; };
 function draw() {
   const S = $('#stage'); let key, html;
   if (v.phase === 'none') [key, html] = ['none' + !!v.wait, `<div class="center"><div style="font-size:88px;color:var(--navy)">퀴즈 이어달리기</div><div style="font-size:38px">${v.wait ? '들어가는 중이에요.' : '이 번호의 방이 없어요. TV에 나온 번호를 다시 봐 주세요.'}</div><a class="btn" href="index.html${location.search.includes('demo') ? '?demo=1' : ''}" style="font-size:26px">방 번호 다시 쓰기</a></div>`];
@@ -72,7 +72,7 @@ function play() {
   const a = v.me.ask, can = v.me.can, k = mapKey(v, can.join() + Object.keys(v.me.block) + v.phase);
   $('#pt').textContent = me().score + '점';
   if (isFire) { const C = me().cities, cutOff = me().got.filter(i => !C.includes(i)), nm = l => l.map(i => v.tiles[i].city).join(', '); $('#side').innerHTML = `이은 고을<b>${C.length}곳</b><small>${nm(C)}</small>${cutOff.length ? `<small style="color:var(--red)">끊긴 고을: ${nm(cutOff)}</small>` : ''}`; }
-  if (k !== drawn) { const fresh = own ? v.own.map((o, i) => o !== own[i] ? i : -1).filter(i => i >= 0) : []; drawn = k; own = v.own; $('#map').innerHTML = drawMap(v, { me: v.me.team, can: v.phase === 'run' ? can : [], block: v.me.block, top: 72, H: 690, fresh }); }
+  if (k !== drawn) { drawn = k; FX.change(v); $('#map').innerHTML = drawMap(v, { me: v.me.team, can: v.phase === 'run' ? can : [], block: v.me.block, top: 72, H: 690 }); FX.apply(); }
   const q = a ? a.tile + '/' + a.n + a.q : res ? 'res' + res.tile : ''; if (q === askKey) return; askKey = q;
   if (res) {
     $('#quiz').innerHTML = `<div class="veil"></div><div class="center" style="z-index:9"><div class="card res"><h2>아쉬워요!</h2>${res.again ? '<div>이 문제는 조금 뒤에 다시 나와요.<br>모둠 친구들과 푸는 방법을 이야기해 두세요.</div>' : `<div>${rich(res.q, res.frac)}</div><div>답은 <span style="background:var(--star);border-radius:12px;padding:2px 20px">${rich(res.answer, res.frac)}</span></div>${res.note ? `<div style="font-size:30px;color:var(--sub)">${rich(res.note, res.frac)}</div>` : ''}`}<button class="btn main" id="ok" data-act="ok" disabled>${W('다른 땅 고르기', '다른 봉수대 고르기')}</button></div></div>`;

@@ -19,7 +19,7 @@ input,select,textarea{font-family:var(--body);border:1.5px solid #b99e80;border-
 svg.map{position:absolute;overflow:visible}
 svg.map text{font-family:Jua,sans-serif;text-anchor:middle;pointer-events:none}
 .tile.can{cursor:pointer}.tile.can:hover .top{filter:brightness(1.08)}.picking .tile.no{opacity:.45}
-.tile.new{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both;transform-box:fill-box;transform-origin:50% 60%}@keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:none;opacity:1}}
+.flip,.fxl{pointer-events:none}
 .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center}
 .card{background:var(--cream);border:4px solid var(--ink);border-radius:26px;box-shadow:0 8px 0 var(--ink)}
 .big{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:64px;line-height:1.25}
@@ -40,5 +40,8 @@ svg.map text{font-family:Jua,sans-serif;text-anchor:middle;pointer-events:none}
 .fire .card{border-width:3px;border-radius:4px;box-shadow:0 0 0 8px var(--cream),0 0 0 10px var(--sub)}
 .fire .btn{border-radius:5px;box-shadow:none;border-color:var(--sub);background:#fffdf4}.fire .btn:active{background:var(--sand);transform:none}.fire .btn.main{background:var(--red);color:#fff;border-color:#7d2314}.fire .btn.main:hover{background:#c74330}
 .fire .cnt{border-radius:4px}.fire .misses li{border-top-style:solid;border-top-width:1px}
-.fire .fl{transform-box:fill-box;transform-origin:50% 100%;animation:fl .9s ease-in-out infinite alternate}@keyframes fl{to{transform:scale(.93,1.08)}}
+/* 불은 TV에서만 모두 흔들린다. 학생 기기는 본부 불만 (느린 기기를 생각해서) */
+.fire .tv .fl,.fire [data-b] .fl{transform-origin:0 6px;animation:fl 1s ease-in-out infinite}@keyframes fl{0%,100%{transform:none}22%{transform:skewX(5deg) scale(.95,1.1)}45%{transform:skewX(-4deg) scale(1.04,.94)}70%{transform:skewX(-6deg) scale(.96,1.07)}}
+.fire .tv .fi{transform-origin:0 3px;animation:fi .7s ease-in-out infinite}@keyframes fi{0%,100%{transform:none}35%{transform:skewX(-8deg) scale(.85,1.18)}70%{transform:skewX(7deg) scale(1.08,.86)}}
+.fire .flow{display:none}.fire .tv .flow{display:inline;animation:flow 1.5s linear infinite}.fire .tv .flow.back{animation-direction:reverse}@keyframes flow{from{stroke-dashoffset:64}to{stroke-dashoffset:0}}
 .fire #say,.fire button,.fire input{font-family:Batang2,var(--body)}.fire #say{border-radius:3px}.fire .shade{background:#33241add!important}
