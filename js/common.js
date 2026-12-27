@@ -8,7 +8,7 @@ const rich = (s, frac = true) => { let h = esc(s); if (frac) h = h.replace(/(?<!
 const PAINT = { land: ['#cf4538', '#2f6cc0', '#f4c021', '#2e8b57', '#7a52b3', '#ea7a2a', '#e0699c', '#3d4a63'], fire: ['#b5301f', '#1f5796', '#b87908', '#2c7044', '#74418c', '#2f2a2a', '#b34f7c', '#2f7f8a'] };
 let COLORS = PAINT.land, isFire = false; const fg = t => t === 2 && !isFire ? '#3d2418' : '#fff';
 // 땅 차지하기와 봉수대 잇기는 색, 글꼴, 말이 다르다
-function setMode(v) { isFire = v.mode === 'fire'; COLORS = PAINT[isFire ? 'fire' : 'land']; document.body.classList.toggle('fire', isFire); }
+function setMode(v) { isFire = v.mode === 'fire'; if (isFire) Sound.load(...Object.keys(BEEP).map(k => 'f_' + k)); COLORS = PAINT[isFire ? 'fire' : 'land']; document.body.classList.toggle('fire', isFire); }
 const W = (land, fire) => isFire ? fire : land, drawMap = (v, o) => isFire ? FIRE.map(v, o) : mapSVG(v, o);
 const MARK = ['<circle cx="20" cy="20" r="14"/>', '<path d="M20 5 36 34H4z"/>', '<rect x="7" y="7" width="26" height="26" rx="3"/>', '<path d="M20 35C4 23 4 8 13 7c4 0 6 3 7 5 1-2 3-5 7-5 9 1 9 16-7 28z"/>', '<path d="M20 3 35 20 20 37 5 20z"/>', '<path d="M14 5h12v9h9v12h-9v9H14v-9H5V14h9z"/>', '<path d="M27 5A16 16 0 1 0 35 27 13 13 0 0 1 27 5z"/>', '<path d="M20 3c9 11 12 16 12 21a12 12 0 0 1-24 0c0-5 3-10 12-21z"/>'];
 const mark = (t, s = 26) => `<svg viewBox="0 0 40 40" width="${s}" height="${s}" fill="${fg(t)}" aria-hidden="true">${MARK[t]}</svg>`;
@@ -34,7 +34,9 @@ const mapKey = (v, extra = '') => v.mode + v.own.join() + '|' + (v.live ? v.live
 
 let ac, soundOn = true; try { soundOn = localStorage.getItem('relay-sound') !== 'off'; } catch (e) { }
 function tone(list) { if (!soundOn) return; try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); list.forEach(([f, at, len = .16, v = .16]) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len + .02); }); } catch (e) { } }
-const SND = { land: () => tone([[392, 0], [587, .09, .25]]), gold: () => tone([[523, 0], [659, .09], [784, .18], [1047, .27, .4]]), no: () => tone([[262, 0, .2], [208, .16, .35]]), tick: () => tone([[880, 0, .06, .08]]), swap: () => tone([[784, 0], [784, .2], [1047, .4, .5, .22]]), start: () => tone([[523, 0], [784, .15, .5]]), end: () => tone([[523, 0], [523, .15], [659, .3], [784, .45], [1047, .6, .8]]) };
+const BEEP = { land: () => tone([[392, 0], [587, .09, .25]]), gold: () => tone([[523, 0], [659, .09], [784, .18], [1047, .27, .4]]), no: () => tone([[262, 0, .2], [208, .16, .35]]), tick: () => tone([[880, 0, .06, .08]]), swap: () => tone([[784, 0], [784, .2], [1047, .4, .5, .22]]), start: () => tone([[523, 0], [784, .15, .5]]), end: () => tone([[523, 0], [523, .15], [659, .3], [784, .45], [1047, .6, .8]]) };
+// 봉수대 잇기는 소리 파일을 튼다. 땅 차지하기는 짧은 소리 그대로다
+const SND = Object.fromEntries(Object.keys(BEEP).map(k => [k, () => { if (!isFire || !Sound.play('f_' + k)) BEEP[k](); }]));
 let sayT; function say(m) { const e = $('#say'); e.textContent = m; e.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => e.hidden = true, 3000); }
 
 // QR 코드 그림 (lib/qrcode.js)
