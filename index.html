@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>퀴즈 이어달리기</title><meta name="description" content="모둠마다 기기 한 대로 1분씩 이어달리며 문제를 푸는 수업 게임">
+<link rel="stylesheet" href="css/common.css">
+<style>
+body{min-height:100%;background:var(--sea);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:24px;text-align:center}
+h1{font-size:clamp(44px,8vw,84px);color:var(--navy);line-height:1.15}form{padding:30px 40px;display:flex;flex-direction:column;gap:16px;width:min(480px,100%)}label{font:26px Jua,var(--body)}
+#c{font:64px/1.2 Jua,var(--body);text-align:center;letter-spacing:10px;width:100%}form .btn{font-size:32px;padding:12px}footer{color:var(--ink);font-size:15px}
+</style></head><body>
+<h1>퀴즈 이어달리기</h1>
+<form class="card" id="f"><label for="c">TV에 나온 방 번호를 쓰세요</label><input id="c" inputmode="numeric" maxlength="5" autocomplete="off" autofocus><button class="btn main">들어가기</button></form>
+<a class="btn" id="t" href="teacher.html">선생님 화면</a>
+<footer id="n"></footer>
+<script src="config.js"></script>
+<script>
+const demo = new URLSearchParams(location.search).has('demo') || !FIREBASE_CONFIG.apiKey, q = demo ? '&demo=1' : '', c = document.querySelector('#c');
+if (demo) { document.querySelector('#t').href += '?demo=1'; document.querySelector('#n').textContent = '연습 모드예요. 이 브라우저의 탭끼리만 이어져요.'; }
+c.oninput = () => c.value = c.value.replace(/\D/g, ''); document.querySelector('#f').onsubmit = e => { e.preventDefault(); if (c.value.length === 5) location.href = 'play.html?room=' + c.value + q; else c.focus(); };
+</script></body></html>

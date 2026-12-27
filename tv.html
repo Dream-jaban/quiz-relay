@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>퀴즈 이어달리기 · 교실 TV</title>
+<link rel="stylesheet" href="css/common.css">
+<style>
+.hd{position:absolute;left:28px;right:28px;top:12px;height:70px;display:flex;align-items:center;gap:22px;z-index:5;font-size:34px;color:var(--navy)}
+.hd .t{font-size:60px;line-height:1}.hd .sp{flex:1}.hd .btn{font-size:20px}
+.teams{position:absolute;left:20px;right:20px;bottom:16px;height:158px;display:flex;gap:12px;z-index:4}
+.team{flex:1 1 0;min-width:0;border:3px solid var(--ink);border-radius:18px;color:#fff;background:var(--c);padding:6px;text-align:center;position:relative;box-shadow:0 5px 0 var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.team .nm{font-size:28px;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.team svg{vertical-align:-4px;margin-right:5px}.team .pt{font-size:56px;line-height:1.05}.team .pt small{font-size:24px}.team .ru{font-size:22px}
+.team .mk{position:absolute;right:-4px;top:-22px;background:#fff;color:var(--red);border:3px solid var(--ink);border-radius:14px;font-size:24px;line-height:1;padding:7px 12px}.team.off{opacity:.55}
+.endbox{position:absolute;right:30px;top:96px;width:650px;height:600px;padding:22px 28px;display:flex;flex-direction:column;z-index:4}
+.fire .hd{left:24px;right:auto;top:18px;background:var(--cream);border:2px solid var(--ink);padding:0 20px;gap:18px;font-size:25px}.fire .hd .t{font:400 50px/1 Song}.fire .hd .btn{font-size:17px;padding:4px 11px}.fire .hd .sp{display:none}
+.fire .teams{left:1266px;right:0;top:0;bottom:0;height:auto;width:334px;flex-direction:column;gap:0;padding:18px 24px 14px}
+.fire .teams h3{font:400 25px Song;padding-bottom:10px}.fire .teams p{margin:0;padding-top:10px;font-size:18px;line-height:1.5;color:var(--sub);border-top:1.5px solid #bfa57c}
+.fire .team{border:0;border-top:1.5px solid #bfa57c;border-radius:0;box-shadow:none;background:none;color:var(--ink)!important;display:grid;grid-template-columns:46px 1fr auto;column-gap:12px;text-align:left;align-content:center;padding:0;min-height:0}
+.fire .team>svg{grid-row:1/3;width:46px;height:46px;background:var(--c);border-radius:50%;padding:9px;margin:0}.fire .team .nm{font-size:25px}.fire .team .ru{grid-column:2;font-size:18px!important;color:var(--sub);line-height:1.3}.fire .team .pt{grid-column:3;grid-row:1/3;font:400 46px/1 Song;align-self:center}.fire .team .pt small{font-size:20px}.fire .team .mk{display:none}
+.fire .endbox{left:120px;top:130px;right:auto;width:1020px;height:680px}
+.fire .center.lob{right:336px;bottom:0!important}#news{position:absolute;left:632px;top:836px;transform:translateX(-50%);background:var(--ink);color:#fff7e2;font-size:27px;padding:8px 28px;border-radius:3px;white-space:nowrap;z-index:5}
+.two{display:flex;gap:28px;align-items:stretch;padding:0 50px;width:100%}.fire .two{flex-direction:column;padding:0 120px;gap:26px}
+.joinbox{display:flex;gap:26px;align-items:center;padding:22px 30px;text-align:left}.joinbox .qr{width:250px;height:250px;flex:none}.fire .joinbox{justify-content:center;padding:14px 30px}.fire .joinbox .qr{width:190px;height:190px}
+.joinbox b{display:block;font-weight:400;font-size:104px;line-height:1.1;letter-spacing:4px;color:var(--red)}.joinbox small{display:block;font-size:26px;color:var(--sub);word-break:break-all;max-width:420px}
+#rm{font-size:24px;color:var(--sub);white-space:nowrap}
+</style></head><body>
+<div class="screen"><div class="stage" id="stage"></div></div><div id="say" role="status" hidden></div>
+<script src="lib/firebase-app-compat.js"></script><script src="lib/firebase-auth-compat.js"></script><script src="lib/firebase-database-compat.js"></script><script src="config.js"></script><script src="js/net.js"></script>
+<script src="lib/qrcode.js"></script><script src="js/quiz.js"></script><script src="js/engine.js"></script><script src="js/common.js"></script><script src="js/fire.js"></script><script src="js/host.js"></script>
+<script>
+let v = null, off = 0, frame = '', drawn = '', own = null, turnNo = null, ended = false, count = 0, newsNo = 0, newsT, again = false;
+const el = () => v.el + (v.phase === 'run' ? performance.now() - off : 0);
+function take(j) { v = j; setMode(v); off = performance.now(); draw(); tell(); }
+// 고을에 닿거나 끊긴 일을 잠깐 알려 준다
+function tell() { const n = v.newsNo || 0; if (n > newsNo && $('#news')) { $('#news').textContent = v.news; $('#news').hidden = false; clearTimeout(newsT); newsT = setTimeout(() => { if ($('#news')) $('#news').hidden = true; }, 3500); } newsNo = n; }
+const btn = (a, t, m = '') => `<button class="btn ${m}" data-act="${a}">${t}</button>`;
+const tools = () => `<button class="btn" data-act="sound">소리 ${soundOn ? '끄기' : '켜기'}</button>${btn('full', '크게 보기')}`;
+function teams(f) {
+  if (isFire) return `<div class="teams"><h3>불길이 닿은 고을</h3>${v.teams.map((t, i) => ({ t, i })).sort((a, b) => b.t.score - a.t.score).map(({ t, i }) => { const r = f(t, i); return `<div class="team ${r.off ? 'off' : ''}" style="--c:${COLORS[i]}">${mark(i, 46)}<span class="nm">${esc(t.name)}</span>${r.html}</div>`; }).join('')}<p>불길이 닿은 고을 3점, 도성 6점<br>끊기면 고을 1점, 도성 2점만 남아요</p></div>`;
+  return `<div class="teams">${v.teams.map((t, i) => `<div class="team ${f(t, i).off ? 'off' : ''}" style="--c:${COLORS[i]};color:${fg(i)}"><span class="nm">${mark(i)}${esc(t.name)}</span>${f(t, i).html}${f(t, i).mk ? `<span class="mk">${f(t, i).mk}</span>` : ''}</div>`).join('')}</div>`; }
+function draw() {
+  let key = v.gid + (v.msg || '') + v.phase + soundOn + again + v.teams?.map(t => t.name), html = '', p = v.phase === 'pause';
+  if (v.phase === 'none') html = `<div class="center"><div style="font-size:100px;color:var(--navy)">퀴즈 이어달리기</div><div style="font-size:36px">${esc(v.msg || '선생님 화면에서 게임을 준비해 주세요.')}</div><a class="btn" href="teacher.html${Net.mode === 'demo' ? '?demo=1' : ''}" target="relay-teacher" style="font-size:26px">선생님 화면 열기</a></div>`;
+  else if (v.phase === 'lobby') { const n = v.teams.filter(t => t.on).length; key += v.teams.map(t => t.on); html = `${isFire ? drawMap(v) : ''}<div class="hd"><span class="sp"></span>${tools()}</div><div class="center lob" style="bottom:170px;gap:${W(24,22)}px">${isFire ? '<div class="card" style="padding:8px 60px;font:400 64px/1.2 Song">봉수대 잇기</div>' : '<div style="font-size:88px;color:var(--navy);line-height:1.1">땅 차지하기</div>'}<div class="two"><div class="card joinbox"><div class="qr">${qrSvg(Host.url())}</div><div><small>방 번호</small><b>${v.code}</b><small>${esc(Host.site())}</small></div></div><div class="card" style="padding:24px 36px;font-size:${W(33, 28)}px;line-height:1.6;flex:1;text-align:left">${W('문제를 맞히면 땅을 차지해요. 다른 모둠 땅도 빼앗을 수 있어요.<br>막 차지한 땅은 15초 동안 잠겨요. 보물이 있는 땅은 2점이에요.', '문제를 맞히면 봉수대에 불이 붙어요.<br>본부에서 고을까지 불을 이으면 점수를 얻어요.<br>가운데를 빼앗기면 그 너머는 불만 꺼져요. 봉수대는 그대로 우리 것이에요.<br>길을 다시 이으면 불이 한꺼번에 살아나요.<br>본부 바로 옆 불은 빼앗기지 않아요.')}<br>${v.turnSec}초마다 자리를 바꿔 모두가 문제를 풀어요.</div></div><button class="btn main" data-act="start" style="font-size:50px;padding:16px 70px">${n === v.teams.length ? '시작' : `시작 (${n}/${v.teams.length}모둠 들어옴)`}</button></div>` + teams(t => ({ off: !t.on, html: `<span class="ru" style="font-size:28px">${t.on ? '들어왔어요' : '기다리는 중'}</span>` })); }
+  else if (v.phase === 'over') { const R = v.teams.map(t => 1 + v.teams.filter(x => x.score > t.score).length), w = v.teams.filter((t, i) => R[i] === 1); if (!ended) { ended = true; SND.end(); }
+    html = `<div class="hd"><span style="font-size:${W(52, 40)}px">${w.map(t => esc(t.name)).join(', ')} ${w.length > 1 ? '공동 1등!' : '1등!'}</span><span class="sp"></span>${isFire ? btn('again', again ? '지도 보기' : '틀린 문제 보기', 'main') : ''}${tools()}</div>${drawMap(v, { W: 900, H: 600, top: 96 })}<div class="card endbox" ${isFire && !again ? 'hidden' : ''}><div style="font-size:32px;margin-bottom:10px">함께 다시 볼 문제</div>${v.review.length ? `<ul class="misses">${v.review.map(x => `<li><div>${x.kind ? esc(x.kind) : rich(x.q, x.frac) + `<small>답: ${rich(x.a, x.frac)}</small>`}</div><span class="cnt ${x.wrong * 2 >= x.try ? 'bad' : ''}">${x.try}번 중 ${x.wrong}번 틀림</span></li>`).join('')}</ul>` : '<div style="font-size:40px;margin:auto">틀린 문제가 없어요!</div>'}</div>` + teams((t, i) => ({ mk: R[i] + '등', html: `<span class="pt">${t.score}<small>점</small></span><span class="ru">문제 ${t.right}개 맞힘</span>` })); }
+  else { ended = again = false; html = `<div class="hd"><span class="t" id="left"></span><span id="sw"></span><span class="sp"></span>${btn(p ? 'go' : 'pause', p ? '다시 시작' : '잠깐 멈춤', p ? 'main' : '')}${btn('end', '끝내기')}${tools()}<span id="rm" title="나갔던 모둠이 다시 들어올 때 쓰는 번호">방 ${v.code}</span></div><div id="map"></div><div id="tm"></div><div id="news" role="status" hidden></div><div id="over"></div>`; }
+  if (key !== frame) { frame = key; $('#stage').innerHTML = html; drawn = ''; }
+  if ($('#map')) { const k = mapKey(v, v.teams.map(t => t.score + '/' + t.runner + t.on).join()); if (k !== drawn) { drawn = k; const f = own && own.length === v.own.length ? v.own.map((o, i) => o !== own[i] ? i : -1).filter(i => i >= 0) : []; if (f.length) SND[!isFire && f.some(i => v.tiles[i].gold) ? 'gold' : 'land'](); own = v.own; $('#map').innerHTML = drawMap(v, { top: 82, H: 640, fresh: f }); const hi = Math.max(...v.teams.map(t => t.score)); $('#tm').innerHTML = teams(t => ({ off: !t.on, mk: t.score === hi && hi > 1 ? '1등' : '', html: `<span class="pt">${t.score}<small>점</small></span><span class="ru">${t.on ? `${isFire ? t.cities.length + '곳 이음 · ' : ''}지금 ${t.runner}번` : '연결 끊김'}</span>` })); } } else own = v.own || null;
+  tick();
+}
+function tick() {
+  if (!$('#left')) return; const e = el(), T = v.turnSec * 1000, s = Math.max(0, e), k = Math.floor(s / T), o = $('#over'); $('#left').textContent = clockText(v.dur - s); const L = Math.ceil((T - s % T) / 1000), last = (k + 1) * T >= v.dur; $('#sw').textContent = last ? '마지막 차례' : `${L}초 뒤 교대`;
+  const n = e < 0 ? Math.min(3, Math.ceil(-e / 1000)) : 0; if (n !== count) { count = n; n ? SND.tick() : SND.start(); o.innerHTML = n ? `<div class="big shade" style="background:#26305add;color:#fff">1번 준비!<b>${n}</b></div>` : ''; }
+  if (turnNo !== null && k > turnNo && e < v.dur) { SND.swap(); o.innerHTML = '<div class="big shade" style="background:#26305add;color:#fff;font-size:150px">자리 바꾸기!</div>'; setTimeout(() => { if ($('#over')) $('#over').innerHTML = ''; }, 2500); } turnNo = k;
+  if (v.dur - e < 5200 && v.dur - e > 0 && v.phase === 'run') { const c = Math.ceil((v.dur - e) / 1000); if (tick.c !== c) { tick.c = c; SND.tick(); } }
+}
+setInterval(() => v && tick(), 200);
+document.addEventListener('click', e => { const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return; if (a === 'full') full(); else if (a === 'again') { again = !again; draw(); } else if (a === 'sound') { soundOn = !soundOn; try { localStorage.setItem('relay-sound', soundOn ? 'on' : 'off'); } catch (x) { } draw(); if (soundOn) SND.land(); } else if (a === 'end') { if (confirm('지금 게임을 끝낼까요?')) Host.ctl('end'); } else Host.ctl(a); });
+addEventListener('resize', fitStage); fitStage(); Host.start(take);
+</script></body></html>

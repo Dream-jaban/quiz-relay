@@ -1,0 +1,10 @@
+퀴즈 이어달리기에 들어 있는 다른 사람의 저작물
+
+글꼴 (SIL Open Font License 1.1, 전문은 fonts/OFL.txt)
+  - 주아 Jua: Copyright 2018 The Jua Project Authors
+  - 송명 Song Myung: Copyright 2018 The SongMyung Project Authors
+  - 고운바탕 Gowun Batang: Copyright 2021 The Gowun Batang Project Authors
+
+라이브러리
+  - lib/firebase-*-compat.js: Firebase JavaScript SDK 10.12.2, Google LLC, Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+  - lib/qrcode.js: QR Code Generator for JavaScript 1.4.4, Copyright (c) 2009 Kazuhiko Arase, MIT License (http://www.opensource.org/licenses/mit-license.php)

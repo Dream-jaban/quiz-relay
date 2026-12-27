@@ -1,0 +1,44 @@
+// 화면들이 함께 쓰는 것: 글자·분수, 섬 그림, 소리, QR
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const two = n => String(n).padStart(2, '0'), clockText = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${two(s % 60)}`; };
+const NUM = '①②③④⑤';
+// '2 1/3', '□/20'을 세로 분수로
+const rich = (s, frac = true) => { let h = esc(s); if (frac) h = h.replace(/(?<![\d/.])(\d{1,3} )?(\d{1,4}|□)\/(\d{1,4}|□)(?![\d/])/g, (_, w, a, b) => `<span class="fr">${w ? `<i>${w.trim()}</i>` : ''}<span><b>${a}</b><b>${b}</b></span></span>`); return h.replace(/\n/g, '<br>'); };
+const PAINT = { land: ['#cf4538', '#2f6cc0', '#f4c021', '#2e8b57', '#7a52b3', '#ea7a2a', '#e0699c', '#3d4a63'], fire: ['#b5301f', '#1f5796', '#b87908', '#2c7044', '#74418c', '#2f2a2a', '#b34f7c', '#2f7f8a'] };
+let COLORS = PAINT.land, isFire = false; const fg = t => t === 2 && !isFire ? '#3d2418' : '#fff';
+// 땅 차지하기와 봉수대 잇기는 색, 글꼴, 말이 다르다
+function setMode(v) { isFire = v.mode === 'fire'; COLORS = PAINT[isFire ? 'fire' : 'land']; document.body.classList.toggle('fire', isFire); }
+const W = (land, fire) => isFire ? fire : land, drawMap = (v, o) => isFire ? FIRE.map(v, o) : mapSVG(v, o);
+const MARK = ['<circle cx="20" cy="20" r="14"/>', '<path d="M20 5 36 34H4z"/>', '<rect x="7" y="7" width="26" height="26" rx="3"/>', '<path d="M20 35C4 23 4 8 13 7c4 0 6 3 7 5 1-2 3-5 7-5 9 1 9 16-7 28z"/>', '<path d="M20 3 35 20 20 37 5 20z"/>', '<path d="M14 5h12v9h9v12h-9v9H14v-9H5V14h9z"/>', '<path d="M27 5A16 16 0 1 0 35 27 13 13 0 0 1 27 5z"/>', '<path d="M20 3c9 11 12 16 12 21a12 12 0 0 1-24 0c0-5 3-10 12-21z"/>'];
+const mark = (t, s = 26) => `<svg viewBox="0 0 40 40" width="${s}" height="${s}" fill="${fg(t)}" aria-hidden="true">${MARK[t]}</svg>`;
+
+const LAND = ['#efdfaf', '#e8d8a2', '#dfe0a6', '#d3da9d', '#eadba8'];
+const LOOK = ['', '<path d="M-24 27l9-14 7 10 6-8 10 12z" fill="#b9a878"/>', '<path d="M-17 27c-6 0-7-8-1-9 0-7 10-7 10 0 6 1 5 9-1 9zM9 28c-5 0-6-7-1-8 0-6 8-6 8 0 5 1 4 8-1 8z" fill="#86a866"/>', '<path d="M-20 28v-11M-14 28v-15M-8 28v-10M8 28v-11M14 28v-14" stroke="#8fae6a" stroke-width="3" stroke-linecap="round"/>', '<path d="M-20 24q6-5 12 0t12 0 12 0" fill="none" stroke="#c9b583" stroke-width="3" stroke-linecap="round"/>'];
+const chest = (y, k) => `<g transform="translate(0 ${y}) scale(${k})" stroke="#3d2418" stroke-width="2.5" stroke-linejoin="round"><path d="M-17 0v13h34V0z" fill="#b8692e"/><path d="M-17 0c0-17 34-17 34 0z" fill="#d98a3f"/><path d="M-17 0h34" fill="none"/><rect x="-4.500" y="-4" width="9" height="10" rx="2" fill="#ffd34f"/></g>`;
+const padlock = c => `<g transform="translate(19 -23)"><circle r="14" fill="#fff" stroke="#3d2418" stroke-width="2.5"/><path d="M-4 -1v-3a4 4 0 0 1 8 0v3" fill="none" stroke="#3d2418" stroke-width="2.500"/><rect x="-6" y="-1" width="12" height="8" rx="2" fill="${c}"/></g>`;
+// v: 지금 모습, me: 내 모둠(없으면 -1), can: 누를 수 있는 땅, fresh: 방금 바뀐 땅
+function mapSVG(v, { W = 1600, H = 680, top = 60, me = -1, can = null, block = {}, fresh = [] } = {}) {
+  const T = v.tiles, P = T.map(t => ({ x: Math.sqrt(3) * (t.q + t.r / 2), y: 1.5 * t.r })), X = P.map(p => p.x), Y = P.map(p => p.y), x0 = Math.min(...X) - .87, x1 = Math.max(...X) + .87, y0 = Math.min(...Y) - 1, y1 = Math.max(...Y) + 1;
+  const s = Math.min((W - 60) / (x1 - x0), (H - 62) / (y1 - y0), 92), cx = W / 2 - (x0 + x1) / 2 * s, cy = H / 2 - 4 - (y0 + y1) / 2 * s, k = s / 60;
+  const hex = r => [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 3 * i + Math.PI / 6; return (Math.cos(a) * r).toFixed(1) + ',' + (Math.sin(a) * r).toFixed(1); }).join(' ');
+  const at = P.map(p => `translate(${(p.x * s + cx).toFixed(1)} ${(p.y * s + cy).toFixed(1)})`), full = hex(s), tp = hex(s - 1.5), inn = hex(s * .87);
+  const under = (w, c, dy = 0) => T.map((t, i) => `<polygon points="${full}" transform="${at[i]} translate(0 ${dy})" fill="${c}" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`).join('');
+  return `<svg class="map ${can ? 'picking' : ''}" style="left:0;top:${top}px;width:${W}px;height:${H}px" viewBox="0 0 ${W} ${H}" role="group" aria-label="섬 지도">${under(46 * k, '#8fcdd7')}${under(22 * k, '#aedde2')}${under(2, '#a07b4c', 15 * k)}${T.map((t, i) => {
+    const o = v.own[i], ok = can && can.includes(i), f = o >= 0 ? fg(o) : '#3d2418', wait = block[i], busy = v.teams.map((x, n) => x.open === i && n !== me ? n : -1).filter(n => n >= 0);
+    const body = `<g transform="scale(${k})">${t.base ? `<path d="M-19 20V-8l19-15 19 15v28z" fill="${f}"/><path d="M-6 20V5H6v15z" fill="${COLORS[o]}"/>` : `${o >= 0 ? `<g fill="${f}" transform="translate(-16 ${t.gold ? -34 : -30}) scale(.8)">${MARK[o]}</g>` : ''}${t.gold ? chest(o >= 0 ? 26 : 24, o >= 0 ? .8 : 1.05) : o < 0 ? LOOK[t.look] : ''}<text y="${o >= 0 ? (t.gold ? 13 : 24) : t.gold ? -5 : 3}" font-size="${o >= 0 ? 19 : 31}" fill="${f}">${t.no}</text>`}${v.lock[i] > 0 ? padlock(COLORS[o] || '#888') : ''}${wait ? '<path d="M-15 -15 15 15M15 -15-15 15" stroke="#b3382c" stroke-width="8" stroke-linecap="round" opacity=".75"/>' : ''}${busy.map((n, j) => `<g transform="translate(${-22 + j * 15} -24)"><circle r="9" fill="${COLORS[n]}" stroke="#fff" stroke-width="2.500"/></g>`).join('')}</g>`;
+    return `<g transform="${at[i]}"><g class="tile ${ok ? 'can' : can && o !== me ? 'no' : ''} ${fresh.includes(i) ? 'new' : ''}" ${ok ? `data-tile="${i}" role="button" tabindex="0" aria-label="${t.no}번 땅${t.gold ? ', 보물' : ''}"` : ''}><polygon class="top" points="${tp}" fill="${o >= 0 ? COLORS[o] : LAND[t.look]}" stroke="#3d2418" stroke-opacity="${o >= 0 ? .9 : .35}" stroke-width="2.500"/>${body}${ok ? `<polygon points="${inn}" fill="none" stroke="${me >= 0 ? COLORS[me] : '#fff'}" stroke-width="${7 * k}" stroke-linejoin="round"/>` : ''}</g></g>`;
+  }).join('')}</svg>`;
+}
+const mapKey = (v, extra = '') => v.mode + v.own.join() + '|' + (v.live ? v.live.map(Number).join('') : '') + '|' + v.lock.map(x => x > 0 ? 1 : 0).join('') + '|' + v.teams.map(t => t.open).join() + '|' + extra;
+
+let ac, soundOn = true; try { soundOn = localStorage.getItem('relay-sound') !== 'off'; } catch (e) { }
+function tone(list) { if (!soundOn) return; try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); list.forEach(([f, at, len = .16, v = .16]) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len + .02); }); } catch (e) { } }
+const SND = { land: () => tone([[392, 0], [587, .09, .25]]), gold: () => tone([[523, 0], [659, .09], [784, .18], [1047, .27, .4]]), no: () => tone([[262, 0, .2], [208, .16, .35]]), tick: () => tone([[880, 0, .06, .08]]), swap: () => tone([[784, 0], [784, .2], [1047, .4, .5, .22]]), start: () => tone([[523, 0], [784, .15, .5]]), end: () => tone([[523, 0], [523, .15], [659, .3], [784, .45], [1047, .6, .8]]) };
+let sayT; function say(m) { const e = $('#say'); e.textContent = m; e.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => e.hidden = true, 3000); }
+
+// QR 코드 그림 (lib/qrcode.js)
+function qrSvg(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); const n = q.getModuleCount(); let d = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + 2} ${r + 2}h1v1h-1z`; return `<svg viewBox="0 0 ${n + 4} ${n + 4}" width="100%" height="100%" shape-rendering="crispEdges" role="img" aria-label="들어오는 QR 코드"><path fill="#fff" d="M0 0h${n + 4}v${n + 4}H0z"/><path d="${d}"/></svg>`; }
+function fitStage() { const s = Math.min(innerWidth / 1600, innerHeight / 900); $('#stage').style.transform = `scale(${s}) translate(-50%,-50%)`; }
+function fitText(box, max, min = 22) { let s = max; box.style.fontSize = s + 'px'; while (s > min && (box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1)) box.style.fontSize = (s -= 2) + 'px'; }
+const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => { });

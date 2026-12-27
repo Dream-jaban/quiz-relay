@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>퀴즈 이어달리기 선생님 화면</title>
+<link rel="stylesheet" href="css/common.css">
+<style>
+main{max-width:1160px;margin:0 auto;padding:22px 24px 80px}h1{font-size:32px}h2{font-size:23px;margin-bottom:6px}p{margin:6px 0;color:var(--sub)}
+.box{background:#fff;border:2px solid #d9c3a5;border-radius:16px;padding:18px 20px;margin-top:16px}.line{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.push{margin-left:auto}
+.row{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center;margin-top:12px}.row>span{font:19px Jua,var(--body)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{border:2px solid var(--ink);background:#fff;border-radius:10px;min-width:44px;padding:5px 12px;font-size:18px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--navy);color:#fff}
+.tm{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}.tm label{display:flex;gap:8px;align-items:center}.tm svg{border-radius:8px;padding:4px;background:var(--c);flex:none}.tm input{flex:1;width:60px}
+.gn{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}.gn label{border:1.5px solid #d9c3a5;border-radius:10px;padding:7px 11px;cursor:pointer}.gn small{display:block;color:var(--sub);margin-left:22px}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;padding:4px 6px}td{padding:4px 6px;vertical-align:top;border-top:1px solid #eadcc4}td textarea{width:100%;height:64px;resize:vertical;font-size:15px}
+.sample{width:auto;border:1px solid #b99e80;font-size:14px}.sample td,.sample th{border:1px solid #cdb79a;padding:3px 10px}#paste{width:100%;height:120px;margin-top:10px}.bad{color:var(--red)}
+</style></head><body><main id="m"></main><div id="say" role="status" hidden></div>
+<script src="js/quiz.js"></script><script src="js/engine.js"></script><script src="js/common.js"></script><script src="js/store.js"></script>
+<script>
+let D = null, o = null, tab = 'play', cur = '', paste = '', found = null, ai = { sub: '', unit: '', n: 30, kind: 'write' };
+const post = async (p, b) => { try { return Store[p](b); } catch (e) { say(e.message); return null; } };
+const seg = (k, list, lab = x => x) => `<div class="seg">${list.map(v => `<button data-act="opt" data-k="${k}" data-v="${v}" aria-pressed="${v === o[k]}">${lab(v)}</button>`).join('')}</div>`;
+const S = () => D.sets.find(s => s.id === cur);
+
+/* 엑셀 표 읽기. 따옴표로 묶인 칸 안의 줄바꿈까지 */
+function table(text) {
+  text = text.replace(/\r\n?/g, '\n'); const sep = text.includes('\t') ? '\t' : '|', rows = []; let row = [], c = '', q = false;
+  for (let i = 0; i < text.length; i++) { const ch = text[i]; if (q) { if (ch === '"') { if (text[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += ch; } else if (ch === '"' && c === '' && sep === '\t') q = true; else if (ch === sep) { row.push(c); c = ''; } else if (ch === '\n') { row.push(c); rows.push(row); row = []; c = ''; } else c += ch; }
+  row.push(c); rows.push(row); return rows.map(r => r.map(x => x.trim())).filter(r => r.some(Boolean) && !(sep === '|' && r.every(x => /^(:?-+:?)?$/.test(x)))); // |---| 줄은 표의 줄긋기라 뺀다
+}
+const splitOpts = s => (/[①②③④⑤]/.test(s) ? s.split(/[①②③④⑤]/) : s.split(/[;\n]/)).map(x => x.trim()).filter(Boolean);
+function fixAnswer(a, opts) { if (!opts.length || opts.includes(a)) return a; const k = a.length === 1 && NUM.includes(a) ? NUM.indexOf(a) : /^\d번?$/.test(a) ? parseInt(a) - 1 : -1; return opts[k] ?? a; }
+function parseItems(text) {
+  let rows = table(text), h = rows.slice(0, 5).findIndex(r => r.some(c => /^문\s*제$/.test(c)) && r.some(c => /^(정\s*)?답$/.test(c))), items = [], skipped = 0, col;
+  if (h >= 0) { const f = re => rows[h].findIndex(c => re.test(c)); col = { q: f(/^문\s*제$/), a: f(/^(정\s*)?답$/), n: f(/^(해설|풀이|설명)$/), d: f(/^(난이도|보물)$/), o: rows[h].map((c, i) => /^보\s*기/.test(c) ? i : -1).filter(i => i >= 0) }; rows = rows.slice(h + 1); }
+  else { if (rows.length && rows.every(r => r.length >= 3 && /^\d+[.번)]?$/.test(r[0]))) rows = rows.map(r => r.slice(1)); const w = Math.max(0, ...rows.map(r => r.length)); col = { q: 0, a: 1, n: w === 3 ? 2 : -1, d: -1, o: w > 3 ? Array.from({ length: w - 2 }, (_, i) => i + 2) : [] }; }
+  for (const r of rows) { const q = r[col.q] || '', a = r[col.a] || ''; if (!q || !a) { skipped++; continue; } const raw = col.o.map(i => r[i] || '').filter(Boolean), opts = (raw.length === 1 ? splitOpts(raw[0]) : raw.map(x => x.replace(/^[①②③④⑤]\s*/, ''))).slice(0, 5); items.push({ q, a: fixAnswer(a, opts), opts, note: col.n >= 0 ? r[col.n] || '' : '', hard: col.d >= 0 && /^(어려움|도장|도장 문제|상|보물|o|○)$/i.test(r[col.d] || '') }); }
+  return { items, skipped };
+}
+const PH = { none: '준비한 게임이 없어요', ready: '준비됐어요. 교실 TV 화면을 열면 방이 생겨요', lobby: '모둠이 들어오기를 기다려요', run: '하는 중이에요', pause: '잠깐 멈췄어요', over: '끝났어요' };
+const tabs = () => `<div class="line"><h1>퀴즈 이어달리기</h1><div class="seg push"><button data-act="tab" data-v="play" aria-pressed="${tab === 'play'}">게임 준비</button><button data-act="tab" data-v="sets" aria-pressed="${tab === 'sets'}">문제 묶음</button></div></div>`;
+function now() { const s = D.state; return `<div class="line"><h2>지금: ${PH[s.phase]}${s.code ? ` (방 번호 ${s.code})` : ''}</h2><span class="push"></span>${s.phase !== 'none' ? `<a class="btn main" href="tv.html${location.search.includes('demo') ? '?demo=1' : ''}" target="relay-tv" ${s.open ? 'hidden' : ''}>교실 TV 화면 열기</a><button class="btn" data-act="close">게임 닫기</button>` : ''}</div>${s.teams ? `<p>${s.teams.map(t => `${esc(t.name)} ${t.on ? '들어옴' : '아직'}`).join(' · ')}</p>` : ''}`; }
+function play() {
+  const s = D.sets.find(x => x.id === o.set), few = s && s.items.length < 15;
+  return `<div class="box" id="now">${now()}</div>
+  <div class="box"><div class="row" style="margin-top:0"><span>놀이</span><div>${seg('mode', ['land', 'fire'], v => v === 'fire' ? '봉수대 잇기' : '땅 차지하기')}<p>${o.mode === 'fire' ? '옛 지도에서 봉수대에 불을 붙여 고을까지 이어요. 봉수대 수가 아니라 이은 고을로 점수를 내요.' : '섬에서 땅을 차지하고 빼앗아요. 땅이 많은 모둠이 이겨요.'}</p></div></div><div class="row"><span>모둠 수</span>${seg('teams', [2, 3, 4, 5, 6, 7, 8])}</div><div class="row"><span>모둠 이름과 인원</span><div class="tm">${o.names.map((n, i) => `<label style="--c:${COLORS[i]}">${mark(i, 32)}<input data-n="${i}" maxlength="8" value="${esc(n)}" aria-label="${i + 1}모둠 이름"><select data-s="${i}" aria-label="${i + 1}모둠 인원">${[1, 2, 3, 4, 5, 6, 7, 8].map(k => `<option ${k === o.sizes[i] ? 'selected' : ''} value="${k}">${k}명</option>`).join('')}</select></label>`).join('')}</div></div>
+  <div class="row"><span>게임 시간</span>${seg('mins', [4, 6, 8, 10, 12, 15], v => v + '분')}</div><div class="row"><span>교대</span><div>${seg('turn', [30, 60, 90, 120], v => v + '초')}<p id="rounds">${rounds()}</p></div></div>
+  ${o.mode === 'fire' ? '' : `<div class="row"><span>섬 크기</span>${seg('size', [6, 9, 12], v => ({ 6: '작게', 9: '보통', 12: '크게' })[v])}</div><div class="row"><span>고를 수 있는 땅</span>${seg('free', [false, true], v => v ? '아무 땅이나' : '우리 땅과 붙은 땅')}</div>`}</div>
+  <div class="box"><div class="row" style="margin-top:0"><span>문제</span>${seg('source', ['gen', 'set'], v => v === 'gen' ? '자동 수학 문제' : '내 문제 묶음')}</div>${o.source === 'gen' ? `<p>숫자를 바꿔 계속 새 문제가 나와요. ${o.mode === 'fire' ? '도성 옆 봉수대' : '보물 땅'}에는 어려운 문제가 나와요.</p><div class="gn">${D.gens.map(g => `<label><input type="checkbox" data-g="${g.id}" ${o.gens.includes(g.id) ? 'checked' : ''}> ${esc(g.name)}<small>${rich(g.eg)}</small></label>`).join('')}</div>`
+    : D.sets.length ? `<div class="line" style="margin-top:12px"><select id="pickset">${D.sets.map(x => `<option value="${x.id}" ${x.id === o.set ? 'selected' : ''}>${esc(x.name)} (${x.items.length}문제)</option>`).join('')}</select><button class="btn" data-act="tab" data-v="sets">고치기</button></div>${few ? `<p class="bad">${s.items.length}문제뿐이라 같은 문제가 여러 번 나와요. 30문제쯤 있으면 좋아요.</p>` : ''}` : '<p>아직 문제 묶음이 없어요. 위의 문제 묶음 탭에서 만들어 주세요.</p>'}</div>
+  <div style="margin-top:18px"><button class="btn main" data-act="new" style="font-size:24px;padding:12px 40px">게임 준비하기</button></div>`;
+}
+function rounds() { const k = o.mins * 60 / o.turn, big = Math.max(...o.sizes); return `차례가 ${k}번 와요. ${big > k ? `<span class="bad">${big}명 모둠은 못 하는 학생이 생겨요.</span>` : k % big ? `${big}명 모둠은 ${Math.floor(k / big)}번씩 하고 앞 번호가 한 번 더 해요.` : `${big}명 모둠은 ${k / big}번씩 해요.`}`; }
+// 생성형 AI에 붙여넣을 글. 표의 제목은 parseItems가 읽는 이름과 같아야 한다
+function aiText() {
+  const { sub, unit, n, kind } = ai, math = /수학/.test(sub), mix = kind === 'mix', pickN = Math.round(n / 3);
+  return [`초등학교 5학년 ${sub.trim() || '(과목)'} '${unit.trim() || '(단원)'}' 단원의 확인 문제를 ${n}개 만들어 줘. 시트에 옮길 수 있게 표 하나로 만들어 줘.`,
+  `표의 첫 줄 제목은 문제, 정답, ${mix ? '보기1, 보기2, 보기3, 보기4, ' : ''}해설, 난이도로 해 줘.`, '',
+  mix ? `- ${n}개 가운데 ${pickN}개는 객관식, 나머지는 주관식으로 섞어 줘. 주관식은 보기 칸을 비워 줘.` : '- 모두 주관식으로 내 줘. 보기를 주거나 O, X를 고르는 문제는 내지 마.',
+  math ? '- 주관식 정답은 수 하나로 써 줘. 단위가 있으면 50 cm²처럼 붙여 줘.' : '- 주관식 정답은 낱말 하나나 수 하나로, 10자 안쪽으로 써 줘. 까닭을 쓰거나 설명하는 문제는 내지 마.',
+  ...(math ? ["- 분수는 3/4, 대분수는 1 2/3처럼 써 줘. 답이 분수면 기약분수로 쓰고, 문제에도 '기약분수로 나타내세요'라고 써 줘."] : ["- 똑같이 맞는 다른 이름이 있으면 정답 칸에 '광개토 대왕 또는 광개토왕'처럼 '또는'으로 이어 써 줘."]),
+  '- 답이 하나로 정해지는 문제만 내고, 정답이 문제 안에 나오지 않게 해 줘.', ...(mix ? ['- 객관식 정답은 번호 말고 보기와 똑같은 글자로 써 줘. 보기는 15자 안쪽으로 써 줘.'] : []),
+  '- 문제는 50자 안쪽으로, 5학년이 바로 알아듣는 말로 써 줘.', '- 해설은 한 문장으로 써 줘.', `- ${Math.round(n / 4)}개는 난이도 칸에 '어려움'이라고 쓰고, 나머지는 비워 줘.`, '- 사실과 계산이 맞는지 다시 확인한 뒤에 보여 줘.'].join('\n');
+}
+const aiBox = () => `<div class="box"><h2>AI로 문제 만들기</h2><p>과목과 단원을 쓰고 글을 복사해 쓰시는 AI에 붙여넣으세요. 나온 표를 시트로 옮긴 뒤 아래에 붙여넣으면 돼요.</p><div class="line" style="margin-top:10px"><input data-ai="sub" value="${esc(ai.sub)}" placeholder="과목 (예: 사회)" aria-label="과목" style="width:150px"><input data-ai="unit" value="${esc(ai.unit)}" placeholder="단원이나 배운 내용" aria-label="단원" style="width:320px"><select data-ai="n" aria-label="문제 수">${[15, 20, 30, 40, 50].map(k => `<option value="${k}" ${k === +ai.n ? 'selected' : ''}>${k}문제</option>`).join('')}</select><select data-ai="kind" aria-label="문제 모양"><option value="write">주관식만</option><option value="mix" ${ai.kind === 'mix' ? 'selected' : ''}>객관식 섞기</option></select><button class="btn main" data-act="copyai">글 복사하기</button></div><textarea id="aitext" readonly aria-label="AI에 붙여넣을 글" style="width:100%;height:150px;margin-top:10px;font-size:14px">${esc(aiText())}</textarea><p>AI는 연도나 이름을 그럴듯하게 틀릴 때가 있어요. 수업 전에 정답을 한 번 훑어봐 주세요.</p></div>`;
+const DATE = /^(\d{1,2}월 ?\d{1,2}일|\d{4}[-./] ?\d{1,2}[-./] ?\d{1,2}\.?|\d{1,2}-[A-Za-z]{3}|[A-Za-z]{3}-\d{1,2})$/;
+const foundHTML = () => !found ? '' : !found.items.length ? '<p>문제를 찾지 못했어요. 문제와 정답이 서로 다른 칸에 있는지 봐 주세요.</p>' : `<p style="color:inherit"><b>${found.items.length}문제</b>를 찾았어요.${found.skipped ? ` 문제나 정답이 빈 ${found.skipped}줄은 뺐어요.` : ''} 첫 문제: ${esc(found.items[0].q.slice(0, 40))} / 답: ${esc(found.items[0].a)}${(n => n ? `<br><span class="bad">정답 ${n}개가 날짜처럼 보여요. 분수였다면 시트의 칸 서식을 일반 텍스트로 바꾸고 다시 붙여넣어 주세요.</span>` : '')(found.items.filter(x => DATE.test(x.a)).length)}</p><button class="btn main" data-act="putadd">뒤에 더하기</button><button class="btn" data-act="putall">모두 바꾸기</button>`;
+function sets() {
+  const s = S();
+  return `<div class="box"><div class="line">${D.sets.length ? `<select id="cur">${D.sets.map(x => `<option value="${x.id}" ${x === s ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}<button class="btn" data-act="newset">새 묶음</button>${s ? '<button class="btn danger" data-act="delset">이 묶음 지우기</button><span class="push"></span><button class="btn" data-act="out">파일로 저장</button>' : ''}<button class="btn" data-act="in">파일 불러오기</button><input type="file" id="file" accept=".json" hidden></div><p>문제 묶음은 이 컴퓨터의 이 브라우저에만 있어요. 다른 컴퓨터에서도 쓰려면 파일로 저장해 두세요.</p>${s ? `<div class="line" style="margin-top:12px"><label for="sn">이름</label><input id="sn" value="${esc(s.name)}" maxlength="40" style="width:320px"><label><input type="checkbox" id="fr" ${s.frac ? 'checked' : ''}> 1/2을 세로 분수로 보여 주기</label></div>` : ''}</div>
+  ${!s ? '<div class="box"><p>새 묶음을 만들면 AI에 부탁할 글을 복사하고 문제를 붙여넣을 수 있어요.</p></div>' : `${aiBox()}<div class="box"><h2>시트나 엑셀에서 붙여넣기</h2><p>첫 줄에 제목을 쓰고 표를 복사해 붙여넣으세요. 문제와 정답만 있어도 돼요. 난이도에 '어려움'이라고 쓴 문제는 보물 땅이나 도성 옆 봉수대에 먼저 나와요.</p><table class="sample"><tr><th>문제</th><th>정답</th><th>보기1</th><th>보기2</th><th>보기3</th><th>해설</th><th>난이도</th></tr><tr><td>고려를 세운 사람은?</td><td>왕건</td><td>궁예</td><td>왕건</td><td>견훤</td><td>918년에 세웠어요.</td><td></td></tr><tr><td>고려의 도읍은 어디일까요?</td><td>개경 또는 개성</td><td></td><td></td><td></td><td>지금의 개성이에요.</td><td></td></tr></table><textarea id="paste" aria-label="붙여넣는 곳">${esc(paste)}</textarea><div class="line" id="found">${foundHTML()}</div></div>
+  <div class="box"><div class="line"><h2>문제 ${s.items.length}개</h2><button class="btn push" data-act="add">문제 추가</button></div><p>보기를 비우면 주관식이에요. 띄어쓰기가 다르거나 '이순신 장군'처럼 호칭을 붙여도 맞은 것으로 보고, 글자 하나만 틀리면 다시 볼 기회를 한 번 줘요. 답이 둘이면 '광개토 대왕 또는 광개토왕'처럼 쓰세요.</p>${s.items.length ? `<table><tr><th style="width:34px"></th><th>문제</th><th style="width:18%">정답</th><th style="width:20%">보기 (한 줄에 하나)</th><th style="width:20%">해설</th><th style="width:70px">어려움</th><th style="width:76px"></th></tr>${s.items.map((x, i) => `<tr data-i="${i}"><td>${i + 1}</td>${[['q', x.q, '문제'], ['a', x.a, '정답'], ['opts', x.opts.join('\n'), '보기'], ['note', x.note, '해설']].map(([k, t, l]) => `<td><textarea data-f="${k}" aria-label="${i + 1}번 ${l}">${esc(t)}</textarea>${k === 'a' && x.opts.length && !x.opts.includes(x.a) ? '<span class="bad">보기에 없는 답이에요. 게임에 안 나와요.</span>' : ''}</td>`).join('')}<td><input type="checkbox" data-f="hard" ${x.hard ? 'checked' : ''} aria-label="${i + 1}번 어려움"></td><td><button class="btn danger" data-act="del">빼기</button></td></tr>`).join('')}</table>` : ''}</div>`}`;
+}
+function draw() { $('#m').innerHTML = tabs() + (tab === 'play' ? play() : sets()); }
+async function saveSet(s, redraw = true) { const j = await post('set', s); if (!j) return; const i = D.sets.findIndex(x => x.id === j.id); i < 0 ? D.sets.push(j) : D.sets[i] = j; cur = j.id; if (redraw) draw(); return j; }
+async function put(items) { const s = S(); paste = ''; found = null; const n = items.length; if (await saveSet({ ...s, items })) say(n > 300 ? '한 묶음에는 300문제까지 들어가요. 뒤의 문제는 뺐어요.' : `이제 ${n}문제가 있어요.`); }
+const ACT = {
+  tab(b) { tab = b.dataset.v; if (tab === 'sets') cur = D.sets.some(s => s.id === o.set) ? o.set : D.sets[0]?.id || ''; draw(); },
+  opt(b) { const k = b.dataset.k, v = b.dataset.v; o[k] = k === 'source' || k === 'mode' ? v : k === 'free' ? v === 'true' : +v; if (k === 'teams') { o.names = Array.from({ length: o.teams }, (_, i) => o.names[i] || `${i + 1}모둠`); o.sizes = o.names.map((_, i) => o.sizes[i] || 4); } if (o.source === 'set' && !D.sets.some(s => s.id === o.set)) o.set = D.sets[0]?.id || ''; draw(); },
+  async new() { if (['run', 'pause'].includes(D.state.phase) && !confirm('지금 하고 있는 게임이 사라져요. 새로 준비할까요?')) return; const j = await post('new', o); if (j) { D.state = j; draw(); scrollTo(0, 0); say(j.open ? '교실 TV 화면에 새 게임을 띄웠어요.' : '준비됐어요. 교실 TV 화면을 열어 주세요.'); } },
+  async close() { if (!confirm('게임을 닫을까요? 학생 화면도 처음으로 돌아가요.')) return; const j = await post('ctl', { do: 'close' }); if (j) { D.state = j; draw(); } },
+  async newset() { await saveSet({ name: '새 문제 묶음', frac: true, items: [] }); $('#sn').select(); },
+  async delset() { const s = S(); if (!confirm(`'${s.name}'의 문제 ${s.items.length}개를 지울까요? 되돌릴 수 없어요.`)) return; if (await post('delset', { id: s.id })) { D.sets = D.sets.filter(x => x !== s); cur = D.sets[0]?.id || ''; draw(); } },
+  async copyai() { const t = $('#aitext'); if (!ai.sub.trim() || !ai.unit.trim()) { say('과목과 단원을 먼저 써 주세요.'); return $(`[data-ai=${ai.sub.trim() ? 'unit' : 'sub'}]`).focus(); } let ok = true; try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); ok = document.execCommand('copy'); } say(ok ? '복사했어요. 쓰시는 AI에 붙여넣으세요.' : '아래 글을 직접 복사해 주세요.'); },
+  add() { S().items.push({ q: '', a: '', opts: [], note: '' }); draw(); const r = document.querySelectorAll('tr[data-i]'); r[r.length - 1].querySelector('textarea').focus(); },
+  del(b) { const s = S(); s.items.splice(+b.closest('tr').dataset.i, 1); saveSet(s); },
+  putadd: () => put([...S().items, ...found.items]), putall: () => { if (!S().items.length || confirm(`지금 있는 ${S().items.length}문제가 사라지고 새 문제로 바뀌어요.`)) put(found.items); },
+  out() { const s = S(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ kind: 'question-set', v: 1, name: s.name, frac: s.frac, items: s.items }, null, 1)], { type: 'application/json' })); a.download = `문제묶음_${s.name.replace(/[\\/:*?"<>|]/g, ' ').trim()}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
+  in: () => $('#file').click()
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](b); });
+document.addEventListener('input', e => { if (e.target.dataset.ai) { ai[e.target.dataset.ai] = e.target.dataset.ai === 'n' ? +e.target.value : e.target.value; $('#aitext').value = aiText(); } if (e.target.id === 'paste') { paste = e.target.value; found = paste.trim() ? parseItems(paste) : null; $('#found').innerHTML = foundHTML(); } });
+document.addEventListener('change', async e => {
+  const t = e.target, d = t.dataset;
+  if (d.n) o.names[+d.n] = t.value.trim() || `${+d.n + 1}모둠`; else if (d.s) { o.sizes[+d.s] = +t.value; $('#rounds').innerHTML = rounds(); } else if (d.g) { o.gens = D.gens.map(g => g.id).filter(id => $(`[data-g=${id}]`).checked); if (!o.gens.length) { t.checked = true; o.gens = [d.g]; say('한 가지는 골라야 해요.'); } }
+  else if (t.id === 'pickset') { o.set = t.value; draw(); } else if (t.id === 'cur') { cur = t.value; paste = ''; found = null; draw(); }
+  else if (t.id === 'sn') { S().name = t.value; saveSet(S()); } else if (t.id === 'fr') { S().frac = t.checked; saveSet(S(), false); }
+  else if (d.f) { const s = S(), x = s.items[+t.closest('tr').dataset.i], k = d.f; x[k] = k === 'hard' ? t.checked : k === 'opts' ? t.value.split('\n').map(v => v.trim()).filter(Boolean).slice(0, 5) : t.value.trim(); if (x.a) x.a = fixAnswer(x.a, x.opts); if (s.items.every(y => y.q && y.a)) { const f = document.activeElement?.closest?.('tr')?.dataset.i, c = document.activeElement?.dataset?.f; if (k === 'opts' || k === 'a') { await saveSet(s); if (f && c) $(`tr[data-i="${f}"] [data-f=${c}]`)?.focus(); } else await saveSet(s, false); } }
+  else if (t.id === 'file' && t.files[0]) { let j; try { j = JSON.parse(await t.files[0].text()); } catch (x) { } t.value = ''; if (j?.kind !== 'question-set' || !Array.isArray(j.items)) return say('이 프로그램에서 저장한 문제 묶음 파일이 아니에요.'); const s = await saveSet({ name: String(j.name || ''), frac: j.frac !== false, items: j.items.map(x => ({ q: String(x.q || ''), a: String(x.a || ''), opts: Array.isArray(x.opts) ? x.opts.map(String) : [], note: String(x.note || ''), hard: !!x.hard })) }); if (s) say(`${s.items.length}문제를 불러왔어요.`); }
+});
+(async () => { D = await post('data'); if (!D) return; D.sets ||= []; o = D.opt; draw(); setInterval(() => { if (tab !== 'play' || document.hidden) return; const j = Store.state(), n = $('#now'); if (n && JSON.stringify(j) !== JSON.stringify(D.state)) { D.state = j; n.innerHTML = now(); } }, 1000); })();
+</script></body></html>
