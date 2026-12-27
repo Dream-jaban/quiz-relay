@@ -10,8 +10,9 @@ main{max-width:1160px;margin:0 auto;padding:22px 24px 80px}h1{font-size:32px}h2{
 .gn{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}.gn label{border:1.5px solid #d9c3a5;border-radius:10px;padding:7px 11px;cursor:pointer}.gn small{display:block;color:var(--sub);margin-left:22px}
 table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;padding:4px 6px}td{padding:4px 6px;vertical-align:top;border-top:1px solid #eadcc4}td textarea{width:100%;height:64px;resize:vertical;font-size:15px}
 .sample{width:auto;border:1px solid #b99e80;font-size:14px}.sample td,.sample th{border:1px solid #cdb79a;padding:3px 10px}#paste{width:100%;height:120px;margin-top:10px}.bad{color:var(--red)}
+.vol{display:flex;gap:12px;align-items:center;margin-top:8px;font-size:18px}.vol>span{width:90px}.vol input{flex:0 1 380px;height:32px;padding:0;border:0;accent-color:var(--ink);cursor:pointer}.vol output{width:52px;text-align:right}
 </style></head><body><main id="m"></main><div id="say" role="status" hidden></div>
-<script src="js/quiz.js"></script><script src="js/prompt.js"></script><script src="js/engine.js"></script><script src="js/common.js"></script><script src="js/store.js"></script>
+<script src="js/quiz.js"></script><script src="js/prompt.js"></script><script src="js/engine.js"></script><script src="js/common.js"></script><script src="js/sound.js"></script><script src="js/store.js"></script>
 <script>
 let D = null, o = null, tab = 'play', cur = '', paste = '', found = null, ai = { grade: 5, sub: '', unit: '', n: 30, kind: 'write' };
 const post = async (p, b) => { try { return Store[p](b); } catch (e) { say(e.message); return null; } };
@@ -36,9 +37,13 @@ function parseItems(text) {
 const PH = { none: '준비한 게임이 없어요', ready: '준비됐어요. 교실 TV 화면을 열면 방이 생겨요', lobby: '모둠이 들어오기를 기다려요', run: '하는 중이에요', pause: '잠깐 멈췄어요', over: '끝났어요' };
 const tabs = () => `<div class="line"><h1>퀴즈 이어달리기</h1><div class="seg push"><button data-act="tab" data-v="play" aria-pressed="${tab === 'play'}">게임 준비</button><button data-act="tab" data-v="sets" aria-pressed="${tab === 'sets'}">문제 묶음</button></div></div>`;
 function now() { const s = D.state; return `<div class="line"><h2>지금: ${PH[s.phase]}${s.code ? ` (방 번호 ${s.code})` : ''}</h2><span class="push"></span>${s.phase !== 'none' ? `<a class="btn main" href="tv.html${location.search.includes('demo') ? '?demo=1' : ''}" target="relay-tv" ${s.open ? 'hidden' : ''}>교실 TV 화면 열기</a><button class="btn" data-act="close">게임 닫기</button>` : ''}</div>${s.teams ? `<p>${s.teams.map(t => `${esc(t.name)} ${t.on ? '들어옴' : '아직'}`).join(' · ')}</p>` : ''}`; }
+// 효과음 크기. 게임 중에 움직여도 바로 바뀐다
+const volText = x => +x ? x : '꺼짐', vol = (k, name) => { const x = Sound.saved()[k]; return `<label class="vol"><span>${name}</span><input type="range" min="0" max="100" step="5" value="${x}" data-vol="${k}"><output>${volText(x)}</output></label>`; };
+const volBox = () => `<div class="box"><div class="row" style="margin-top:0"><span>효과음 크기</span><div>${vol('tv', '교실 TV')}${vol('kid', '학생 기기')}<p>움직였다 놓으면 이 컴퓨터에서 그 크기로 들려줘요. 게임 중에도 바로 바뀌어요.</p></div></div></div>`;
 function play() {
   const s = D.sets.find(x => x.id === o.set), few = s && s.items.length < 15;
   return `<div class="box" id="now">${now()}</div>
+  ${volBox()}
   <div class="box"><div class="row" style="margin-top:0"><span>놀이</span><div>${seg('mode', ['land', 'fire'], v => v === 'fire' ? '봉수대 잇기' : '땅 차지하기')}<p>${o.mode === 'fire' ? '옛 지도에서 봉수대에 불을 붙여 고을까지 이어요. 봉수대 수가 아니라 이은 고을로 점수를 내요.' : '섬에서 땅을 차지하고 빼앗아요. 땅이 많은 모둠이 이겨요.'}</p></div></div><div class="row"><span>모둠 수</span>${seg('teams', [2, 3, 4, 5, 6, 7, 8])}</div><div class="row"><span>모둠 이름과 인원</span><div class="tm">${o.names.map((n, i) => `<label style="--c:${COLORS[i]}">${mark(i, 32)}<input data-n="${i}" maxlength="8" value="${esc(n)}" aria-label="${i + 1}모둠 이름"><select data-s="${i}" aria-label="${i + 1}모둠 인원">${[1, 2, 3, 4, 5, 6, 7, 8].map(k => `<option ${k === o.sizes[i] ? 'selected' : ''} value="${k}">${k}명</option>`).join('')}</select></label>`).join('')}</div></div>
   <div class="row"><span>게임 시간</span>${seg('mins', [4, 6, 8, 10, 12, 15], v => v + '분')}</div><div class="row"><span>교대</span><div>${seg('turn', [30, 60, 90, 120], v => v + '초')}<p id="rounds">${rounds()}</p></div></div>
   ${o.mode === 'fire' ? '' : `<div class="row"><span>섬 크기</span>${seg('size', [6, 9, 12], v => ({ 6: '작게', 9: '보통', 12: '크게' })[v])}</div><div class="row"><span>고를 수 있는 땅</span>${seg('free', [false, true], v => v ? '아무 땅이나' : '우리 땅과 붙은 땅')}</div>`}</div>
@@ -75,14 +80,16 @@ const ACT = {
   in: () => $('#file').click()
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](b); });
-document.addEventListener('input', e => { if (e.target.dataset.ai) { ai[e.target.dataset.ai] = e.target.dataset.ai === 'n' ? +e.target.value : e.target.value; $('#aitext').value = aiText(); } if (e.target.id === 'paste') { paste = e.target.value; found = paste.trim() ? parseItems(paste) : null; $('#found').innerHTML = foundHTML(); } });
+document.addEventListener('input', e => { if (e.target.dataset.vol) e.target.nextElementSibling.textContent = volText(e.target.value); if (e.target.dataset.ai) { ai[e.target.dataset.ai] = e.target.dataset.ai === 'n' ? +e.target.value : e.target.value; $('#aitext').value = aiText(); } if (e.target.id === 'paste') { paste = e.target.value; found = paste.trim() ? parseItems(paste) : null; $('#found').innerHTML = foundHTML(); } });
 document.addEventListener('change', async e => {
   const t = e.target, d = t.dataset;
+  if (d.vol) { Sound.save(d.vol, t.value); Sound.vol = t.value; (o.mode === 'fire' && Sound.play('f_land') || BEEP.land()); return; }
   if (d.n) o.names[+d.n] = t.value.trim() || `${+d.n + 1}모둠`; else if (d.s) { o.sizes[+d.s] = +t.value; $('#rounds').innerHTML = rounds(); } else if (d.g) { o.gens = D.gens.map(g => g.id).filter(id => $(`[data-g=${id}]`).checked); if (!o.gens.length) { t.checked = true; o.gens = [d.g]; say('한 가지는 골라야 해요.'); } }
   else if (t.id === 'pickset') { o.set = t.value; draw(); } else if (t.id === 'cur') { cur = t.value; paste = ''; found = null; draw(); }
   else if (t.id === 'sn') { S().name = t.value; saveSet(S()); } else if (t.id === 'fr') { S().frac = t.checked; saveSet(S(), false); }
   else if (d.f) { const s = S(), x = s.items[+t.closest('tr').dataset.i], k = d.f; x[k] = k === 'hard' ? t.checked : k === 'opts' ? t.value.split('\n').map(v => v.trim()).filter(Boolean).slice(0, 5) : t.value.trim(); if (x.a) x.a = fixAnswer(x.a, x.opts); if (s.items.every(y => y.q && y.a)) { const f = document.activeElement?.closest?.('tr')?.dataset.i, c = document.activeElement?.dataset?.f; if (k === 'opts' || k === 'a') { await saveSet(s); if (f && c) $(`tr[data-i="${f}"] [data-f=${c}]`)?.focus(); } else await saveSet(s, false); } }
   else if (t.id === 'file' && t.files[0]) { let j; try { j = JSON.parse(await t.files[0].text()); } catch (x) { } t.value = ''; if (j?.kind !== 'question-set' || !Array.isArray(j.items)) return say('이 프로그램에서 저장한 문제 묶음 파일이 아니에요.'); const s = await saveSet({ name: String(j.name || ''), frac: j.frac !== false, items: j.items.map(x => ({ q: String(x.q || ''), a: String(x.a || ''), opts: Array.isArray(x.opts) ? x.opts.map(String) : [], note: String(x.note || ''), hard: !!x.hard })) }); if (s) say(`${s.items.length}문제를 불러왔어요.`); }
 });
+Sound.load('f_land'); addEventListener('storage', e => { if (e.key === 'game-vol') for (const t of document.querySelectorAll('[data-vol]')) { t.value = Sound.saved()[t.dataset.vol]; t.nextElementSibling.textContent = volText(t.value); } }); // TV에서 끄고 켠 것을 따라간다
 (async () => { D = await post('data'); if (!D) return; D.sets ||= []; o = D.opt; draw(); setInterval(() => { if (tab !== 'play' || document.hidden) return; const j = Store.state(), n = $('#now'); if (n && JSON.stringify(j) !== JSON.stringify(D.state)) { D.state = j; n.innerHTML = now(); } }, 1000); })();
 </script></body></html>

@@ -45,7 +45,7 @@ function turn() { const e = Math.max(0, Math.min(el(), v.dur - 1)), T = v.turnSe
 
 function take(j) {
   if (j.error) { say(j.error); return; } if (j.taken) return j;
-  const was = v; v = j; setMode(v); off = performance.now(); if (j.msg) say(j.msg);
+  const was = v; v = j; if (j.vol !== undefined) Sound.vol = j.vol; setMode(v); off = performance.now(); if (j.msg) say(j.msg);
   if (v.me && was?.me && lostSeen !== null && v.me.lost > lostSeen) { say(W('다른 모둠이 먼저 차지했어요. 다른 땅을 골라요!', '다른 모둠이 먼저 불을 붙였어요. 다른 봉수대를 골라요!')); SND.no(); } lostSeen = v.me ? v.me.lost : null;
   if (j.verdict) { res = j.verdict; if (res.ok) { SND[res.points > 1 ? 'gold' : 'land'](); say(isFire ? res.city ? `불길이 ${res.city}에 닿았어요!` : res.off ? '불이 붙었어요. 우리 본부와 길이 이어지면 점수가 돼요.' : '맞았어요! 봉수대에 불이 붙었어요.' : `맞았어요! ${v.tiles[res.tile].no}번 땅은 이제 우리 땅이에요.`); res = null; } else SND.no(); }
   draw(); return j;
