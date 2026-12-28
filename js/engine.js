@@ -4,7 +4,7 @@
 //   - 틀린 문제는 세 문제쯤 뒤에 같은 모둠에게 한 번 더 나온다
 (function (root) {
   const Quiz = root.Quiz || require('./quiz.js').Quiz;
-  const LOCK = 15000, BLOCK = 10000, COUNT = 4000, RETRY = 3, CITY = [4, 1], CAP = [8, 2]; // 봉수대는 하나에 1점(이어졌는지와 상관없이). 고을과 도성은 [이었을 때, 끊겼을 때]. fx.js의 PT와 같아야 한다
+  const LOCK = 15000, BLOCK = 10000, COUNT = 4000, RETRY = 3, CITY = [4, 1], CAP = [8, 2]; // 봉수대는 본부와 이어져 있을 때만 하나에 1점. 고을과 도성은 [이었을 때, 끊겼을 때]. fx.js의 PT와 같아야 한다
   const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const shuffle = (a, R) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; };
   const spread = v => Math.max(...v) - Math.min(...v), cut = (s, n) => [...String(s ?? '').trim()].slice(0, n).join('');
@@ -97,7 +97,7 @@
     live() { return this.phase === 'over' ? '게임이 끝났어요' : this.phase !== 'run' || this.el() < 0 ? '아직 시작하지 않았어요' : this.paused ? '선생님이 잠깐 멈췄어요' : ''; }
     say(land, fire) { return this.fire ? fire : land; }
     score(t) { if (!this.fire) return this.tiles.reduce((s, x, i) => s + (this.own[i] === t ? x.gold ? 2 : 1 : 0), 0); const m = this.teams[t]; return m.got.reduce((s, i) => s + (this.tiles[i].cap ? CAP : CITY)[m.cities.includes(i) ? 0 : 1], this.towers(t)); }
-    towers(t) { return this.tiles.reduce((s, x, i) => s + (this.own[i] === t && !x.base ? 1 : 0), 0); }
+    towers(t) { return this.tiles.reduce((s, x, i) => s + (this.own[i] === t && this.lives[i] && !x.base ? 1 : 0), 0); } // 본부와 이어진 봉수대만
     touch(t, i) { return this.tiles[i].near.some(j => this.own[j] === t); }
     // 자기 본부 바로 옆의 불은 빼앗기지 않는다. 한 곳을 잃어 모든 길이 한꺼번에 끊기는 일을 막는다
     safe(i) { const o = this.own[i]; return this.fire && o >= 0 && !this.tiles[i].base && this.tiles[i].near.some(j => this.tiles[j].base && this.own[j] === o); }
@@ -137,8 +137,8 @@
     }
     // 본부에서 이어진 불과 불길이 닿은 고을을 다시 센다
     relink() { this.lives = this.tiles.map(() => false); this.teams.forEach((m, t) => { const q = [this.tiles.findIndex(x => x.base && x.team === t)], seen = new Set(q); m.cities = []; for (const i of q) { this.lives[i] = true; for (const j of this.tiles[i].near) if (!seen.has(j) && (this.tiles[j].city || this.own[j] === t)) { seen.add(j); if (this.tiles[j].city) { m.cities.push(j); if (!m.got.includes(j)) m.got.push(j); } else q.push(j); } } }); }
-    lit(t, i, was, v) { // own[i]를 이미 바꾼 뒤에 부른다. 방금 얻은 봉수대 1점까지 points에 넣는다
-      const before = this.teams.map(m => m.cities), pt = this.score(t) - 1; this.relink(); v.points = this.score(t) - pt; v.off = !this.lives[i]; const c = this.teams[t].cities.find(x => !before[t].includes(x)), tell = s => { this.newsNo++; this.news = s; };
+    lit(t, i, was, v) { // own[i]를 이미 바꾼 뒤에 부른다. points는 방금 얻은 봉수대와 다시 이어진 곳까지 더한 점수
+      const before = this.teams.map(m => m.cities), pt = this.score(t) - (this.lives[i] ? 1 : 0); this.relink(); v.points = this.score(t) - pt; v.off = !this.lives[i]; const c = this.teams[t].cities.find(x => !before[t].includes(x)), tell = s => { this.newsNo++; this.news = s; };
       if (c !== undefined) { v.city = this.tiles[c].city; tell(`${this.teams[t].name} 불길이 ${v.city}에 닿았어요!`); } else if (was >= 0) { const l = before[was].find(x => !this.teams[was].cities.includes(x)); if (l !== undefined) tell(`${this.teams[was].name}에서 ${this.tiles[l].city} 가는 불길이 끊겼어요`); }
     }
     // ----- 화면에 보낼 모습 -----
