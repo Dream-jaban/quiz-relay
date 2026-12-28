@@ -1,7 +1,7 @@
 // 지도에서 일어나는 일을 움직임으로 보여 준다: 땅 뒤집기, 불길이 번지고 꺼지는 모습
 //   지도는 소식이 올 때마다 통째로 다시 그리므로, 하던 움직임을 적어 두었다가 새 지도에 이어서 건다
 const FX = (() => {
-  const PT = x => x.cap ? [6, 2] : [4, 1]; // [이었을 때, 끊겼을 때] 점수. engine.js의 CITY, CAP과 같아야 한다
+  const PT = x => x.cap ? [8, 2] : [4, 1]; // [이었을 때, 끊겼을 때] 점수. engine.js의 CITY, CAP과 같아야 한다
   let last = null, list = []; const now = () => performance.now();
   // at, dur는 밀리초. sel은 지도에 있는 것, html은 잠깐 나왔다 사라지는 것. pre: 제 차례가 되기 전에도 보인다(사라질 것들)
   const move = (sel, at, dur, kf, easing = 'ease-out') => list.push({ t0: now(), sel, at, dur, kf, easing }), ghost = (html, at, dur, kf, easing = 'ease-out', x = 0, y = 0, pre = false) => list.push({ t0: now(), html, at, dur, kf, easing, x, y, pre });

@@ -4,7 +4,7 @@
 //   - 틀린 문제는 세 문제쯤 뒤에 같은 모둠에게 한 번 더 나온다
 (function (root) {
   const Quiz = root.Quiz || require('./quiz.js').Quiz;
-  const LOCK = 15000, BLOCK = 10000, COUNT = 4000, RETRY = 3, CITY = [4, 1], CAP = [6, 2]; // 봉수대는 하나에 1점(이어졌는지와 상관없이). 고을과 도성은 [이었을 때, 끊겼을 때]. fx.js의 PT와 같아야 한다
+  const LOCK = 15000, BLOCK = 10000, COUNT = 4000, RETRY = 3, CITY = [4, 1], CAP = [8, 2]; // 봉수대는 하나에 1점(이어졌는지와 상관없이). 고을과 도성은 [이었을 때, 끊겼을 때]. fx.js의 PT와 같아야 한다
   const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const shuffle = (a, R) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; };
   const spread = v => Math.max(...v) - Math.min(...v), cut = (s, n) => [...String(s ?? '').trim()].slice(0, n).join('');
