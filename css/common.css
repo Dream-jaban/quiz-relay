@@ -27,7 +27,7 @@ svg.map text{font-family:Jua,sans-serif;text-anchor:middle;pointer-events:none}
 #say{position:fixed;left:50%;top:6px;transform:translateX(-50%);background:var(--navy);color:#fff;border-radius:12px;padding:7px 22px;z-index:50;font:400 22px/1.4 Jua,var(--body);max-width:90vw}
 .misses{list-style:none;margin:0;padding:0;overflow:auto;text-align:left}.misses li{display:flex;gap:18px;align-items:center;padding:10px 4px;border-top:2px dotted #d9c3a5;font-size:26px;line-height:1.35}.misses li>div{flex:1}.misses small{font-size:21px;color:var(--sub);display:block}
 .cnt{white-space:nowrap;border-radius:10px;padding:3px 12px;background:var(--sand);font-size:22px}.cnt.bad{background:var(--red);color:#fff}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.still *{animation:none!important;transition:none!important}
 /* ----- 봉수대 잇기: 옛 지도 ----- */
 @font-face{font-family:Song;src:url(../fonts/song-myung-latin-400-normal.woff2) format('woff2');font-display:swap;unicode-range:U+0020-007E}
 @font-face{font-family:Song;src:url(../fonts/song-myung-korean-400-normal.woff2) format('woff2');font-display:swap;unicode-range:U+00A0-FFFF}

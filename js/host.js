@@ -7,7 +7,7 @@ const Host = (() => {
   const keep = () => { try { g ? localStorage.setItem('relay-host', JSON.stringify({ code, gid, seats, seen, at: Date.now(), game: g.save() })) : localStorage.removeItem('relay-host'); } catch (e) { } };
   const status = off => { const v = g && g.view(t => here[seats[t]]); try { localStorage.setItem('relay-status', JSON.stringify({ at: off ? 0 : Date.now(), code, phase: v ? v.phase : 'none', teams: v?.teams.map(t => ({ name: t.name, on: t.on })) })); } catch (e) { } };
   function shape() { // 화면에 그릴 모습. 시계는 멈추거나 다시 갈 때만 새로 적는다
-    const v = g.view(t => here[seats[t]]), k = gid + v.phase; if (k !== ck) { ck = k; clock = { el: g.el(), at: Net.now() }; } return { gid, code, ...v, clock, vol: Sound.saved().kid };
+    const v = g.view(t => here[seats[t]]), k = gid + v.phase; if (k !== ck) { ck = k; clock = { el: g.el(), at: Net.now() }; } return { gid, code, ...v, clock, vol: Sound.saved().kid, still: still.saved() };
   }
   function push() {
     if (!g || quiet) return; const u = {}, v = shape(), put = (k, x) => { x = JSON.stringify(x); if (sent[k] !== x) { sent[k] = x; u[k] = x; } };
@@ -32,9 +32,11 @@ const Host = (() => {
     }
     throw Error('방을 만들지 못했어요');
   }
+  // 새 게임을 기다리는 화면으로. 들어와 있던 모둠은 그대로 남는다. 끝난 뒤 '처음으로'를 누르면 같은 설정으로 부른다
+  function fresh(opt, items, id) { g = new Engine.Game(opt, items, Math.floor(Math.random() * 2 ** 31)); gid = String(id); seats = seats.slice(0, g.teams.length); box = {}; sent = {}; ck = ''; keep(); push(); status(); }
   let making = false;
   async function next() { // 선생님 화면에서 준비한 게임을 시작한다. 방이 이미 있으면 그 방에서 이어 해서 모둠이 다시 들어오지 않아도 된다
-    const n = read('relay-next'); if (!n || making) return !!n; making = true; try { if (!code) { await room(); listen(); } localStorage.removeItem('relay-next'); g = new Engine.Game(n.opt, n.items, Math.floor(Math.random() * 2 ** 31)); gid = String(n.id); seats = seats.slice(0, g.teams.length); box = {}; sent = {}; ck = ''; keep(); push(); status(); } finally { making = false; } return true;
+    const n = read('relay-next'); if (!n || making) return !!n; making = true; try { if (!code) { await room(); listen(); } localStorage.removeItem('relay-next'); fresh(n.opt, n.items, n.id); } finally { making = false; } return true;
   }
   async function shut() { const c = code; offs.forEach(f => f()); offs = []; g = null; code = ''; seats = []; seen = {}; sent = {}; box = {}; here = {}; keep(); status(); cb({ phase: 'none' }); if (c) await Net.update('rooms', { [c]: null }); }
   const fail = e => { console.error(e); cb({ phase: 'none', msg: '방을 만들지 못했어요. 인터넷 연결과 Firebase 설정을 확인해 주세요.' }); };
@@ -46,10 +48,10 @@ const Host = (() => {
       await Net.init(); const s = read('relay-host'); if (s && Date.now() - s.at < TTL && await Net.get('rooms/' + s.code + '/meta/hostUid') === Net.uid) { code = s.code; gid = s.gid; seats = s.seats; seen = s.seen; g = Engine.Game.load(s.game); listen(); }
       if (!await next()) g ? push() : cb({ phase: 'none' });
     } catch (e) { return fail(e); }
-    addEventListener('storage', e => { if (e.key === 'relay-next' && e.newValue) next().catch(fail); if (e.key === 'game-vol') { Sound.vol = Sound.saved().tv; if (g) push(); } if (e.key === 'relay-cmd' && e.newValue) shut(); });
+    addEventListener('storage', e => { if (e.key === 'relay-next' && e.newValue) next().catch(fail); if (e.key === 'game-vol') { Sound.vol = Sound.saved().tv; if (g) push(); } if (e.key === 'game-still') { still.use(still.saved()); if (g) push(); } if (e.key === 'relay-cmd' && e.newValue) shut(); });
     addEventListener('pagehide', () => { keep(); status(true); }); addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
     let k = 0; status(); setInterval(() => { if (g) { g.tick(); push(); } if (++k % 8 === 0) { status(); if (g?.phase === 'run') keep(); } }, 250);
     Net.linked(ok => { if (ok) sent = {}; else if (g) say('인터넷 연결이 끊겼어요. 다시 잇는 중이에요.'); });
   }
-  return { start, url: () => `${base()}play.html?room=${code}${demo()}`, site: () => base().replace(/^https?:\/\//, '').replace(/\/$/, ''), ctl(d) { if (!g) return; if (d === 'start') g.start(); else if (d === 'pause') g.pause(true); else if (d === 'go') g.pause(false); else if (d === 'end') g.finish(); keep(); push(); status(); }, get code() { return code; } };
+  return { start, url: () => `${base()}play.html?room=${code}${demo()}`, site: () => base().replace(/^https?:\/\//, '').replace(/\/$/, ''), ctl(d) { if (!g) return; if (d === 'start') g.start(); else if (d === 'pause') g.pause(true); else if (d === 'go') g.pause(false); else if (d === 'end') g.finish(); else if (d === 'home' && g.phase === 'over') return fresh(g.opt, g.items, Date.now()); keep(); push(); status(); }, get code() { return code; } };
 })();

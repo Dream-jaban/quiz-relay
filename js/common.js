@@ -32,6 +32,11 @@ function mapSVG(v, { W = 1600, H = 680, top = 60, me = -1, can = null, block = {
 }
 const mapKey = (v, extra = '') => v.mode + v.own.join() + '|' + (v.live ? v.live.map(Number).join('') : '') + '|' + v.lock.map(x => x > 0 ? 1 : 0).join('') + '|' + v.teams.map(t => t.open).join() + '|' + extra;
 
+// 움직임 줄이기. 기기 설정은 보지 않고 선생님 화면에서 정한 것만 따른다(game-still, 두 게임이 함께 씀). 학생 기기에는 TV가 방에 적어 보낸다
+const still = {
+  matches: false, saved() { try { return localStorage.getItem('game-still') === '1'; } catch (e) { return false; } },
+  save(x) { try { localStorage.setItem('game-still', x ? '1' : '0'); } catch (e) { } }, use(x) { this.matches = !!x; document.documentElement.classList.toggle('still', this.matches); }
+};
 let ac;
 function tone(list) { if (!Sound.vol) return; try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); list.forEach(([f, at, len = .16, v = .16]) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(Sound.sink()); o.start(t); o.stop(t + len + .02); }); } catch (e) { } }
 const BEEP = { land: () => tone([[392, 0], [587, .09, .25]]), gold: () => tone([[523, 0], [659, .09], [784, .18], [1047, .27, .4]]), no: () => tone([[262, 0, .2], [208, .16, .35]]), tick: () => tone([[880, 0, .06, .08]]), swap: () => tone([[784, 0], [784, .2], [1047, .4, .5, .22]]), start: () => tone([[523, 0], [784, .15, .5]]), end: () => tone([[523, 0], [523, .15], [659, .3], [784, .45], [1047, .6, .8]]) };
