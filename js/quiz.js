@@ -28,7 +28,7 @@
   const open = n => '2459'.includes(String(n).slice(-1)), wa = n => open(n) ? '와' : '과', eul = n => open(n) ? '를' : '을', ro = n => open(n) || '178'.includes(String(n).slice(-1)) ? '로' : '으로'; // 숫자를 읽었을 때의 받침
   const fracStr = (n, d) => { const g = gcd(n, d); n /= g; d /= g; return d === 1 ? String(n) : n > d ? `${Math.floor(n / d)} ${n % d}/${d}` : `${n}/${d}`; };
   const dec = m => String(m / 1000); // 1000배 한 자연수로 계산해서 소수 오차가 없다
-  const calc = q => `계산해 보세요.\n${q} = □`;
+  const calc = q => `계산하세요.\n${q} = □`;
   // r(a, b): a부터 b까지 가운데 하나. h: 어려운 문제인지
   const proper = (r, lo, hi) => { for (; ;) { const d = r(lo, hi), n = r(1, d - 1); if (gcd(n, d) === 1) return [n, d]; } };
   const GENS = [
@@ -61,12 +61,14 @@
       let a = r(3, 12), b = r(3, 12), c = r(3, 12), q, v;
       if (h) { if (r(0, 1)) { if (c === a) c++; if ((a + c) * b % 2) b++; q = `윗변 ${a} cm, 아랫변 ${c} cm, 높이 ${b} cm인 사다리꼴`; v = (a + c) * b / 2; } else { a *= 2; q = `두 대각선이 ${a} cm, ${b} cm인 마름모`; v = a * b / 2; } }
       else switch (r(0, 2)) { case 0: q = `가로 ${a} cm, 세로 ${b} cm인 직사각형`; v = a * b; break; case 1: q = `밑변 ${a} cm, 높이 ${b} cm인 평행사변형`; v = a * b; break; default: if (a * b % 2) a++; q = `밑변 ${a} cm, 높이 ${b} cm인 삼각형`; v = a * b / 2; }
-      return { q: q + '의 넓이는 몇 cm²일까요?', a: v + ' cm²' };
+      return { q: q + '의 넓이는 몇 cm²인가요?', a: v + ' cm²' };
     }],
     ['avg', '평균 구하기', '7, 9, 6, 10의 평균', (r, h) => { const n = h ? 5 : 3, m = r(6, h ? 60 : 15); for (; ;) { const v = Array.from({ length: n - 1 }, () => m + r(-2, 2)), last = m * n - v.reduce((s, x) => s + x, 0); v.push(last); if (last >= 0 && v.some(x => x !== m)) return { q: v.join(', ') + '의 평균을 구하세요.', a: String(m) }; } }]
   ].map(([id, name, eg, make]) => ({ id, name, eg, make, pick: id === 'compare' })); // pick: 늘 보기에서 고르는 유형
   // 단원마다 유형을 모은다. 단원 안에 글자만 있으면 위에 있는 유형이다
   const RAW = (root.Units || require('./units.js').Units)({ gcd, lcm, fracStr, proper, calc, wa, eul, ro }), TAPS = RAW.taps || {}, UNITS = RAW.map(u => ({ key: u.key, name: u.name, gens: u.types.map(t => { if (typeof t === 'string') return t; const [id, name, eg, make, pick] = t; GENS.push({ id, name, eg, make, pick: !!pick }); return id; }) }));
+  // 어려운 문제는 units.js의 '어려움'에서 낸다. 유형의 예전 어려운 문제는 '남길 것'에 맞으면 어려움에, 나머지는 기본에 섞는다
+  for (const g of GENS) { const H = (RAW.hard || {})[g.id], base = g.make; if (!H) continue; const old = (r, keep) => { for (let i = 0; i < 60; i++) { const x = base(r, true); if (H.keep.test(x.q) === keep) return x; } }, kept = H.keep.source !== '^$'; g.make = (r, h) => { if (!h) return r(0, 3) === 0 && old(r, false) || base(r, false); if (kept && (!H.make.length || r(0, H.make.length) === 0)) { const x = old(r, true); if (x) return x; } return H.make[r(0, H.make.length - 1)](r); }; }
   // 달밤 문방구의 문제(bank.js, t가 유형 id)를 그 유형에 섞어 낸다. 숫자가 바뀌지 않으니 문제가 적은 유형일수록 드물게 나온다.
   const BANK = root.Bank || (typeof require === 'function' ? require('./bank.js').Bank : {}), ALL = Object.values(BANK).flat(); // 브라우저에 옛 화면이 남아 bank.js가 없어도 열린다
   for (const g of GENS) { const B = ALL.filter(x => x.t === g.id), base = g.make; if (!B.length) continue; g.make = (r, h) => { const L = B.filter(x => x.h === !!h); if (r(0, L.length + 9) >= L.length) return base(r, h); const { h: _, t, ...x } = L[r(0, L.length - 1)]; return x; }; }
