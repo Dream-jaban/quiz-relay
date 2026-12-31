@@ -4,20 +4,39 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const two = n => String(n).padStart(2, '0'), clockText = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${two(s % 60)}`; };
 const NUM = '①②③④⑤';
 // '2 1/3', '□/20'을 세로 분수로
-// 문제 글 끝의 [[그림{…}]]을 그림으로. p 색칠한 도형, b 하얀 도형, o 선, d 점선, r 빨간 선, l 옅은 선, g 모눈, c 빨간 점, t 글자. 크기를 em으로 정해서 글자와 함께 줄어든다
+// 문제 글 끝의 [[그림{…}]]을 그림으로. p 색칠한 도형, b 하얀 도형, o 선, d 점선, r 빨간 선, l 옅은 선, g 모눈, c 빨간 점, t 글자, m 길이를 잰 곳. 크기를 em으로 정해서 글자와 함께 줄어든다
 const FIG = /\n?\[\[그림(\{.*\})\]\]$/;
+// 그림의 글자가 선이나 다른 글자와 겹치면 가장 가까운 빈자리로 비켜 놓는다. 선을 건너가지는 않아서 어느 변, 어느 각의 글자인지는 그대로다. 빈자리가 없으면 조금 작게 쓴다(t[3]). h 글자 높이의 절반, g 띄울 틈, hw 글자 너비의 절반
+function setText(T, lines, hw, h, g) {
+  const S = []; for (const a of lines) for (let i = 0; i + 3 < a.length; i += 2) S.push([a[i], a[i + 1], a[i + 2], a[i + 3]]);
+  const side = (a, b, c, d, x, y) => (c - a) * (y - b) - (d - b) * (x - a), cross = (s, x, y, X, Y) => side(...s, x, y) * side(...s, X, Y) < 0 && side(x, y, X, Y, s[0], s[1]) * side(x, y, X, Y, s[2], s[3]) < 0;
+  const hit = ([a, b, c, d], x, y, w, h) => { let t0 = 0, t1 = 1; for (const [p, q] of [[a - c, a - x + w], [c - a, x + w - a], [b - d, b - y + h + g], [d - b, y + h + g - b]]) { if (!p) { if (q < 0) return false; } else if (p < 0) t0 = Math.max(t0, q / p); else t1 = Math.min(t1, q / p); } return t0 <= t1; };
+  const out = T.map(t => [...t]); if (T.filter(t => /^\d+$/.test(t[2])).length > 11) return out.map(t => [t[0], t[1], t[2], .85]); // 시계의 숫자는 제자리에 둔다
+  out.forEach((t, n) => { const [x, y] = t;
+    for (const [z, e] of [[1, 1], [.8, 1], [.66, 1], [.66, .4]]) { const w = hw(t[2]) * z + g * e, H = h * z, free = (X, Y) => !S.some(s => hit(s, X, Y, w, H + g * e - g)) && !out.some((o, m) => m !== n && Math.abs(o[0] - X) < hw(o[2]) * (o[3] || 1) + w && Math.abs(o[1] - Y) < h * (o[3] || 1) + H + g * e);
+      for (let d = 0; d < h * 5; d += h * .15) for (let i = 0; i < (d ? 32 : 1); i++) { const a = Math.PI * i / 16, X = x + d * Math.cos(a), Y = y + d * Math.sin(a); if (free(X, Y) && !S.some(s => cross(s, x, y, X, Y))) { t[0] = X; t[1] = Y; if (z < 1) t[3] = z; return; } } } });
+  return out;
+}
+// 길이를 잰 곳을 점선 곡선으로 잇고 가운데에 글자를 둔다. m: [x1, y1, x2, y2, 글, 볼록한 쪽(1이면 가는 방향의 오른쪽), 글자 배율]
+function bow(M, hw, h, g) {
+  const T = [], C = [], O = []; for (const [a, b, c, d, w, e = 1, z = 1] of M) {
+    const L = Math.hypot(c - a, d - b) || 1, X = -(d - b) / L * e, Y = (c - a) / L * e, W = hw(String(w)) * z, H = h * z, D = Math.abs(X) * W + Math.abs(Y) * H + g * 2.2, x = (a + c) / 2 + X * D, y = (b + d) / 2 + Y * D; let P = [];
+    for (let i = 0; i <= 80; i++) { const t = i / 80, q = D * (4 * t * (1 - t)) ** .65, u = a + (c - a) * t + X * q, v = b + (d - b) * t + Y * q; if (Math.abs(u - x) < W + g * .8 && Math.abs(v - y) < H + g * .8) { if (P.length > 2) C.push(P); P = []; } else P.push(u, v); }
+    if (P.length > 2) C.push(P); T.push([x, y, String(w), z]); O.push([x - W, y - H, x + W, y - H, x + W, y + H, x - W, y + H, x - W, y - H]); }
+  return { T, C, O };
+}
 function figure(s) {
   let f; try { f = JSON.parse(s); } catch (e) { return ''; } const list = k => (Array.isArray(f[k]) ? f[k] : []).map(p => p.map(Number)), n = v => +(+v).toFixed(2);
   const [gx, gy, gX, gY] = (f.g || []).map(Number), grid = f.g ? [...Array.from({ length: gX - gx + 1 }, (_, i) => [gx + i, gy, gx + i, gY]), ...Array.from({ length: gY - gy + 1 }, (_, i) => [gx, gy + i, gX, gy + i])] : [];
-  const L = { l: [...grid, ...list('l')], p: list('p'), b: list('b'), o: list('o'), d: list('d'), r: list('r') }, dot = list('c'), T = (f.t || []).map(([x, y, w]) => [+x, +y, String(w)]), P = [...Object.values(L), dot].flat(2); if (!P.length) return '';
+  const L = { l: [...grid, ...list('l')], p: list('p'), b: list('b'), o: list('o'), d: list('d'), r: list('r') }, dot = list('c'), T0 = (f.t || []).map(([x, y, w]) => [+x, +y, String(w)]), P = [...Object.values(L), dot].flat(2); if (!P.length) return '';
   const xs = [], ys = []; for (const p of [...Object.values(L), dot].flat()) p.forEach((v, i) => (i % 2 ? ys : xs).push(v));
   let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = 1, fs = 1;
-  const fit = () => Math.min(12 / (x1 - x0), 5.6 / (y1 - y0), 1.7), len = w => [...w].reduce((a, c) => a + (c.charCodeAt() > 255 ? 1 : .58), 0) / 2; k = fit(); fs = .74 / k;
-const B = [x0, x1, y0, y1];
-  for (let i = 0; i < 3; i++) { [x0, x1, y0, y1] = B; for (const [x, y, w] of T) { x0 = Math.min(x0, x - len(w) * fs); x1 = Math.max(x1, x + len(w) * fs); y0 = Math.min(y0, y - fs * .6); y1 = Math.max(y1, y + fs * .6); } k = fit(); fs = .74 / k; }
+  const fit = () => Math.min(12 / (x1 - x0), 5.6 / (y1 - y0), 1.7), len = w => [...w].reduce((a, c) => a + (c.charCodeAt() > 255 ? 1 : c === 'm' ? .84 : c === ' ' ? .3 : .58), 0) / 2; k = fit(); fs = .74 / k;
+const B = [x0, x1, y0, y1], edge = [...[...L.p, ...L.b].map(p => [...p, p[0], p[1]]), ...L.o, ...L.d, ...L.r]; let T = T0, C = []; const ms = Array.isArray(f.m) ? f.m : [];
+  for (let i = 0; i < 6; i++) { const hw = w => len(w) * fs, B2 = bow(ms, hw, fs * .46, .13 / k); C = B2.C; T = [...setText(T0, [...edge, ...C, ...B2.O], hw, fs * .46, .13 / k), ...B2.T]; [x0, x1, y0, y1] = B; for (const [x, y, w] of T) { x0 = Math.min(x0, x - len(w) * fs); x1 = Math.max(x1, x + len(w) * fs); y0 = Math.min(y0, y - fs * .6); y1 = Math.max(y1, y + fs * .6); } for (const p of C) p.forEach((v, i) => { if (i % 2) { y0 = Math.min(y0, v); y1 = Math.max(y1, v); } else { x0 = Math.min(x0, v); x1 = Math.max(x1, v); } }); k = fit(); fs = .74 / k; }
   const u = .045 / k, m = u * 1.5; x0 -= m; y0 -= m; x1 += m; y1 += m;
   const poly = (k2, a) => L[k2].map(p => `<polygon points="${p.map(n).join(' ')}" ${a}/>`).join(''), line = (k2, a) => L[k2].map(p => `<polyline points="${p.map(n).join(' ')}" fill="none" ${a}/>`).join('');
-  return `<svg class="fig" viewBox="${n(x0)} ${n(y0)} ${n(x1 - x0)} ${n(y1 - y0)}" style="width:${n((x1 - x0) * k)}em;height:${n((y1 - y0) * k)}em" stroke-width="${u.toFixed(3)}" stroke-linejoin="round" stroke-linecap="round" role="img" aria-label="문제의 그림">${line('l', 'stroke="#d8c6a8"')}${poly('p', 'fill="#ffd97a" stroke="#3d2418"')}${poly('b', 'fill="#fff"')}${line('o', 'stroke="#3d2418"')}${line('d', `stroke="#3d2418" stroke-dasharray="${(u * 4).toFixed(3)} ${(u * 3.4).toFixed(3)}"`)}${L.r.map(p => `<polyline points="${p.map(n).join(' ')}" fill="none" stroke="#cf3a2c" stroke-width="${(u * 1.9).toFixed(3)}"/>`).join('')}${dot.map(([x, y]) => `<circle cx="${n(x)}" cy="${n(y)}" r="${(u * 2.4).toFixed(3)}" fill="#cf3a2c"/>`).join('')}${T.map(([x, y, w]) => `<text x="${n(x)}" y="${n(y)}" font-size="${fs.toFixed(3)}" text-anchor="middle" dominant-baseline="central" fill="#3d2418" stroke="none">${esc(w)}</text>`).join('')}</svg>`;
+  return `<svg class="fig" viewBox="${n(x0)} ${n(y0)} ${n(x1 - x0)} ${n(y1 - y0)}" style="width:${n((x1 - x0) * k)}em;height:${n((y1 - y0) * k)}em" stroke-width="${u.toFixed(3)}" stroke-linejoin="round" stroke-linecap="round" role="img" aria-label="문제의 그림">${line('l', 'stroke="#d8c6a8"')}${poly('p', 'fill="#ffd97a" stroke="#3d2418"')}${poly('b', 'fill="#fff"')}${line('o', 'stroke="#3d2418"')}${line('d', `stroke="#3d2418" stroke-dasharray="${(u * 4).toFixed(3)} ${(u * 3.4).toFixed(3)}"`)}${C.map(p => `<polyline points="${p.map(n).join(' ')}" fill="none" stroke="#3d2418" stroke-width="${(u * .8).toFixed(3)}" stroke-dasharray="${(u * 3).toFixed(3)} ${(u * 2.6).toFixed(3)}"/>`).join('')}${L.r.map(p => `<polyline points="${p.map(n).join(' ')}" fill="none" stroke="#cf3a2c" stroke-width="${(u * 1.9).toFixed(3)}"/>`).join('')}${dot.map(([x, y]) => `<circle cx="${n(x)}" cy="${n(y)}" r="${(u * 2.4).toFixed(3)}" fill="#cf3a2c"/>`).join('')}${T.map(([x, y, w, z = 1]) => `<text x="${n(x)}" y="${n(y)}" font-size="${(fs * z).toFixed(3)}" text-anchor="middle" dominant-baseline="central" fill="#3d2418" stroke="none">${esc(w)}</text>`).join('')}</svg>`;
 }
 const rich = (s, frac = true) => { s = String(s ?? ''); const pic = FIG.exec(s); let h = esc(pic ? s.slice(0, pic.index) : s).replace(/(\d) (?=(?:[cmk]?m|m?L|k?g|t)(?![a-z]))/g, '$1\u00a0'); if (frac) h = h.replace(/(?<![\d/.])(\d{1,3} )?(\d{1,4}|□)\/(\d{1,4}|□)(?![\d/])/g, (_, w, a, b) => `<span class="fr">${w ? `<i>${w.trim()}</i>` : ''}<span><b>${a}</b><b>${b}</b></span></span>`); return tableRows(h).replace(/\n/g, '<br>') + (pic ? figure(pic[1]) : ''); };
 // 칸을 |로 나눈 줄이 이어지면 표로 보여 준다. <p>와 <small> 안에도 들어가서 span으로 만든다
