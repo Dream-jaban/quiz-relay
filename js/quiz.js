@@ -66,9 +66,11 @@
   ].map(([id, name, eg, make]) => ({ id, name, eg, make, pick: id === 'compare' })); // pick: 늘 보기에서 고르는 유형
   // 단원마다 유형을 모은다. 단원 안에 글자만 있으면 위에 있는 유형이다
   const UNITS = (root.Units || require('./units.js').Units)({ gcd, lcm, fracStr, proper, calc, wa, eul, ro }).map(u => ({ key: u.key, name: u.name, gens: u.types.map(t => { if (typeof t === 'string') return t; const [id, name, eg, make, pick] = t; GENS.push({ id, name, eg, make, pick: !!pick }); return id; }) }));
-  // 단원 종합 문제: 달밤 문방구의 문제에서 뽑는다. 숫자가 바뀌지 않으므로 이미 푼 반은 이 유형만 빼고 고를 수 있다
-  const BANK = root.Bank || (typeof require === 'function' ? require('./bank.js').Bank : {}); // 브라우저에 옛 화면이 남아 bank.js가 없어도 열린다
-  for (const u of UNITS) { const L = BANK[u.key], id = 'z' + u.key.replace(/-/g, ''); if (!L) continue; GENS.push({ id, name: '단원 종합 문제', eg: `단원 전체에서 고른 문제 ${L.length}개`, pick: false, make: (r, h) => { const l = L.filter(x => x.h === !!h), { h: _, ...x } = (l.length ? l : L)[r(0, (l.length || L.length) - 1)]; return x; } }); u.gens.push(id); }
-  function gen(id, r, hard) { const g = GENS.find(x => x.id === id); return { opts: [], note: '', ...g.make(r, hard), hard, frac: true, kind: g.name }; }
-  root.Quiz = { mode, check, near, parseFrac, GENS, UNITS, gen };
+  // 달밤 문방구의 문제(bank.js, t가 유형 id)를 그 유형에 섞어 낸다. 숫자가 바뀌지 않으니 문제가 적은 유형일수록 드물게 나온다.
+  const BANK = root.Bank || (typeof require === 'function' ? require('./bank.js').Bank : {}), ALL = Object.values(BANK).flat(); // 브라우저에 옛 화면이 남아 bank.js가 없어도 열린다
+  for (const g of GENS) { const B = ALL.filter(x => x.t === g.id), base = g.make; if (!B.length) continue; g.make = (r, h) => { const L = B.filter(x => x.h === !!h); if (r(0, L.length + 9) >= L.length) return base(r, h); const { h: _, t, ...x } = L[r(0, L.length - 1)]; return x; }; }
+  // 저장해 둔 옛 유형 '단원 종합 문제'(z523 식)는 그 단원의 유형 모두로 바꾼다
+  const pickGens = L => { const S = new Set((L || []).flatMap(id => /^z\d{3}$/.test(id) ? UNITS.find(u => 'z' + u.key.replace(/-/g, '') === id)?.gens || [] : [id])); return GENS.map(g => g.id).filter(id => S.has(id)); };
+  function gen(id, r, hard) { const l = pickGens([id]), k = l[r(0, l.length - 1)], g = GENS.find(x => x.id === k); return { opts: [], note: '', ...g.make(r, hard), hard, frac: true, kind: g.name }; }
+  root.Quiz = { mode, check, near, parseFrac, GENS, UNITS, gen, pickGens };
 })(typeof window === 'undefined' ? module.exports : window);

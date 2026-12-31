@@ -70,7 +70,7 @@
   // ----- 설정과 문제 묶음 다듬기 -----
   const oneOf = (v, def, list) => list.includes(v) ? v : def;
   function fixOpt(o = {}) {
-    const teams = oneOf(o.teams, 6, [2, 3, 4, 5, 6, 7, 8]), gens = Quiz.GENS.map(g => g.id).filter(id => (o.gens || []).includes(id));
+    const teams = oneOf(o.teams, 6, [2, 3, 4, 5, 6, 7, 8]), gens = Quiz.pickGens(o.gens);
     return { mode: o.mode === 'fire' ? 'fire' : 'land', teams, names: Array.from({ length: teams }, (_, i) => cut(o.names?.[i], 8) || `${i + 1}모둠`), sizes: Array.from({ length: teams }, (_, i) => oneOf(o.sizes?.[i], 4, [1, 2, 3, 4, 5, 6, 7, 8])), mins: oneOf(o.mins, 8, [4, 6, 8, 10, 12, 15]), turn: oneOf(o.turn, 60, [30, 60, 90, 120]), size: oneOf(o.size, 9, [6, 9, 12]), map: oneOf(o.map, 'big', ['small', 'big']), free: !!o.free, source: o.source === 'set' ? 'set' : 'gen', gens: gens.length ? gens : ['reduce', 'compare', 'add'], set: String(o.set || '') };
   }
   function fixSet(s) { return { id: String(s.id || ''), name: cut(s.name, 40) || '이름 없는 묶음', frac: s.frac !== false, items: (s.items || []).map(x => ({ q: cut(x.q, 400), a: cut(x.a, 100), opts: (x.opts || []).map(o => cut(o, 100)).filter(Boolean).slice(0, 5), note: cut(x.note, 300), hard: !!x.hard })).filter(x => x.q && x.a).slice(0, 300) }; }
