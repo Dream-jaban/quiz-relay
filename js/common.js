@@ -88,5 +88,17 @@ let sayT; function say(m) { const e = $('#say'); e.textContent = m; e.hidden = f
 // QR 코드 그림 (lib/qrcode.js)
 function qrSvg(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); const n = q.getModuleCount(); let d = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + 2} ${r + 2}h1v1h-1z`; return `<svg viewBox="0 0 ${n + 4} ${n + 4}" width="100%" height="100%" shape-rendering="crispEdges" role="img" aria-label="들어오는 QR 코드"><path fill="#fff" d="M0 0h${n + 4}v${n + 4}H0z"/><path d="${d}"/></svg>`; }
 function fitStage() { const s = Math.min(innerWidth / 1600, innerHeight / 900); $('#stage').style.transform = `scale(${s}) translate(-50%,-50%)`; }
+// 눌러서 답하는 문제. s는 누른 자리의 번호이고 box에서는 차례로 고른 상자의 번호다 (두 게임이 같다)
+const TAP = {
+  toggle: (a, s, i) => a.tap === 'box' ? s.length < a.L.length ? [...s, i] : s : s.includes(i) ? s.filter(x => x !== i) : [...s, i],
+  left: (a, s) => a.tap === 'all' ? s.length ? '' : '알맞은 것을 모두 눌러 주세요.' : s.length < TAP.count(a) ? { box: '남은 것도 상자에 넣어 주세요.', op: '남은 기호도 차례로 눌러 주세요.', seq: '남은 것도 차례로 눌러 주세요.' }[a.tap] : '',
+  count: a => a.tap === 'op' ? a.L.filter(x => '+-×÷'.includes(x)).length : a.L.length,
+  html(a, s) {
+    const pic = a.L[0].startsWith('[[그림'), JA = '㉠㉡㉢㉣㉤㉥', no = i => s.includes(i) ? `<i>${a.tap === 'all' ? '✓' : s.indexOf(i) + 1}</i>` : '', on = i => `class="tp ${s.includes(i) ? 'on' : ''}" data-tap="${i}" aria-pressed="${s.includes(i)}"`, face = i => `${pic || a.tap === 'box' ? `<em>${JA[i]}</em>` : ''}${rich(a.L[i])}`;
+    if (a.tap === 'op') { let n = 0; return `<div class="ex">${a.L.map(x => '+-×÷'.includes(x) ? (i => `<button ${on(i)}>${x}${no(i)}</button>`)(n++) : `<span>${esc(x)}</span>`).join('')}</div>`; }
+    if (a.tap === 'box') return `<div class="now">${s.length < a.L.length ? `<div class="tp">${face(s.length)}</div>` : ''}</div><div class="bx">${a.B.map((b, j) => `<button class="${s.length < a.L.length ? 'w' : ''}" data-tap="${j}"><b>${esc(b)}</b><span>${s.map((x, i) => x === j ? `<span class="tp">${face(i)}</span>` : '').join('')}</span></button>`).join('')}</div>`;
+    return `<div class="g n${a.L.length} ${pic ? 'pic' : ''}">${a.L.map((_, i) => `<button ${on(i)}>${face(i)}${no(i)}</button>`).join('')}</div>`;
+  }
+};
 function fitText(box, max, min = 22) { let s = max; box.style.fontSize = s + 'px'; while (s > min && (box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1)) box.style.fontSize = (s -= 2) + 'px'; }
 const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => { });

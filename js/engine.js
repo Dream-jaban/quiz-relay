@@ -115,7 +115,7 @@
     draw(m, hard) {
       m.n++; const k = m.retry.findIndex(a => a.due <= m.n); if (k >= 0) return m.retry.splice(k, 1)[0];
       if (this.opt.source === 'gen') { const g = this.opt.gens; const past = m.past ||= []; let x; // 이 모둠에 이미 낸 문제는 다시 내지 않는다. 남은 것이 거의 없을 때만 다시 나온다
-        for (let i = 0; i < 40; i++) { x = Quiz.gen(g[this.r(0, g.length - 1)], (a, b) => this.r(a, b), hard && i < 25); if (!past.some(j => this.pool[j].q === x.q && String(this.pool[j].opts) === String(x.opts))) break; }
+        for (let i = 0; i < 40; i++) { x = Quiz.gen(g[this.r(0, g.length - 1)], (a, b) => this.r(a, b), hard && i < 25); if (!past.some(j => Quiz.text(this.pool[j]) === Quiz.text(x) && String(this.pool[j].opts) === String(x.opts))) break; }
         past.push(this.pool.push(x) - 1); return { it: this.pool.length - 1, tries: 0 }; }
       if (!m.deck.length) m.deck = shuffle(this.items.map((_, i) => i), this.R); const i = m.deck.splice(Math.max(0, m.deck.findIndex(d => !!this.items[d].hard === !!hard)), 1)[0]; // 보물 땅에는 어려운 문제를 먼저
       let p = this.pool.findIndex(x => x.src === i); if (p < 0) { this.pool.push({ ...this.items[i], src: i }); p = this.pool.length - 1; } return { it: p, tries: 0 };
@@ -134,7 +134,7 @@
         this.teams.forEach((o, k) => { if (k !== t && o.open === i) { o.open = -1; o.lost++; } }); return v; // 같은 자리를 풀던 모둠은 닫힌다. 풀던 문제는 남는다
       }
       m.wrong++; m.block[i] = this.el() + BLOCK;
-      if (!a.tries) { if (!m.misses.some(x => x.it === a.it)) m.misses.push({ it: a.it }); m.retry.push({ it: a.it, tries: 1, due: m.n + RETRY + 1 }); v.again = true; } else Object.assign(v, { answer: it.a, note: it.note, q: it.q, frac: it.frac });
+      if (!a.tries) { if (!m.misses.some(x => x.it === a.it)) m.misses.push({ it: a.it }); m.retry.push({ it: a.it, tries: 1, due: m.n + RETRY + 1 }); v.again = true; } else Object.assign(v, { answer: it.a, note: it.note, q: Quiz.text(it), frac: it.frac });
       return v;
     }
     // 본부에서 이어진 불과 불길이 닿은 고을을 다시 센다
@@ -153,8 +153,8 @@
     }
     mine(t) {
       const m = this.teams[t], e = this.el(), v = { team: t, lost: m.lost, block: Object.fromEntries(Object.entries(m.block).filter(([, u]) => u > e).map(([i]) => [i, 1])), can: this.live() ? [] : this.tiles.map((_, i) => i).filter(i => !this.can(t, i)) };
-      if (m.open >= 0) { const a = m.hold[m.open], it = this.pool[a.it], [mode, unit] = Quiz.mode(it); v.ask = { tile: m.open, n: m.n, q: it.q, opts: it.opts, mode, unit, frac: !!it.frac, retry: a.tries > 0 }; }
-      if (this.phase === 'over') { v.right = m.right; v.misses = m.misses.map(x => { const it = this.pool[x.it]; return { q: it.q, a: it.a, note: it.note, frac: !!it.frac, fixed: !!x.fixed }; }); } return v;
+      if (m.open >= 0) { const a = m.hold[m.open], it = this.pool[a.it], [mode, unit] = Quiz.mode(it); v.ask = { tile: m.open, n: m.n, q: it.q, opts: it.opts, tap: it.tap, L: it.L, B: it.B, mode, unit, frac: !!it.frac, retry: a.tries > 0 }; }
+      if (this.phase === 'over') { v.right = m.right; v.misses = m.misses.map(x => { const it = this.pool[x.it]; return { q: Quiz.text(it), a: it.a, note: it.note, frac: !!it.frac, fixed: !!x.fixed }; }); } return v;
     }
   }
   root.Engine = { Game, fixOpt, fixSet, playable, makeLand, makeFire, landCount, steps, hexDist, rng, MAPS, rad, fireCount, LOCK, COUNT };

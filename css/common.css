@@ -47,3 +47,14 @@ svg.map text{font-family:Jua,sans-serif;text-anchor:middle;pointer-events:none}
 .fire .tv .fi{transform-origin:0 3px;animation:fi .7s ease-in-out infinite}@keyframes fi{0%,100%{transform:none}35%{transform:skewX(-8deg) scale(.85,1.18)}70%{transform:skewX(7deg) scale(1.08,.86)}}
 .fire .flow{display:none}.fire .tv .flow{display:inline;animation:flow 1.5s linear infinite}.fire .tv .flow.back{animation-direction:reverse}@keyframes flow{from{stroke-dashoffset:64}to{stroke-dashoffset:0}}
 .fire #say,.fire button,.fire input{font-family:Batang2,var(--body)}.fire #say{border-radius:3px}.fire .shade{background:#33241add!important}
+/* 눌러서 답하는 문제 (두 게임이 같다. 크기는 play.html에서 글자 크기로 정한다) */
+.tap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:.35em;line-height:1.15}.tap button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.tp{position:relative;border:3px solid var(--ink);border-radius:var(--tr);background:#fff;display:flex;align-items:center;justify-content:center;padding:.12em;min-width:0;min-height:0}button.tp.on{background:var(--tn)}
+.tp em{position:absolute;left:.4em;top:.25em;font-style:normal;font-size:.66em;color:var(--sub)}.tp>i{position:absolute;right:-3px;top:-3px;background:var(--ink);color:#fff;font-style:normal;font-size:.62em;min-width:1.7em;line-height:1.6;text-align:center;border-radius:0 var(--tr)}
+.tap .fig{display:block;width:100%!important;height:100%!important;margin:0!important}
+.tap .g{display:grid;gap:.28em;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(2.3em,3em)}.tap .n4{grid-template-columns:repeat(4,1fr)}.tap .pic .tp{padding:.3em}.tap .pic .on{background:var(--tw)!important;box-shadow:inset 0 0 0 .1em var(--tn)}.tap .g.pic{height:100%;grid-template-rows:1fr 1fr;grid-auto-rows:auto}
+.tap .ex{display:flex;align-items:center;justify-content:center;gap:.22em;font-size:1.3em;white-space:nowrap}.tap .ex .tp{width:1.35em;height:1.5em;padding:0;overflow:visible}.tap .ex .tp>i{top:auto;bottom:-1.75em;right:auto;left:50%;transform:translateX(-50%);border-radius:50%;font-size:.55em;min-width:1.6em}
+.tap .now{height:42%;display:flex;justify-content:center}.tap .now .tp{width:6.4em;border-style:dashed;padding:.2em .8em}.tap .bx{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:.28em}
+.tap .bx button{border:3px solid var(--ink);border-radius:var(--tr);background:var(--tb);padding:.15em;display:flex;flex-direction:column;gap:.12em;min-height:0}.tap .bx .w{background:var(--tw)}.tap .bx b{font-weight:inherit;font-size:.72em;text-align:center}.tap .bx button>span{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,3em);align-content:start;gap:.12em}.tap .bx .tp{border-width:2px;font-size:.52em}
+.acts{display:flex;gap:14px;justify-content:center}
+.tap{--tr:14px;--tn:var(--star);--tb:var(--sand);--tw:#ffeeb5}

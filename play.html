@@ -33,12 +33,13 @@
 .fire .quiz{left:42px;top:104px;width:1180px;right:auto;height:752px;grid-template-columns:1fr 430px;background:#faf3df}.fire .quiz.one{grid-template-columns:1fr}.fire .paper{background-image:none}.fire .side{border-left:2px solid #bfa57c;background:none}.fire .veil{background:#33241a99}
 .fire .out,.fire .slot{border-radius:3px}.fire .slot.on{border-color:var(--red);background:#fdeee0}.fire .pk{border-radius:6px;box-shadow:none}
 .fire .run .bar2+.no{margin-top:4px}
+.paper.tapq .q{flex:none;padding:4px 0 12px}.tap{font-size:52px}.acts{padding-top:16px}.acts .btn{font-size:36px;padding:12px 34px}.fire .tap{font-size:44px;--tr:4px;--tn:#f6d9a4;--tb:#efe3c6;--tw:#fff6dc}
 </style></head><body>
 <div class="screen"><div class="stage" id="stage"></div></div><div id="say" role="status" hidden></div>
 <script src="lib/firebase-app-compat.js"></script><script src="lib/firebase-auth-compat.js"></script><script src="lib/firebase-database-compat.js"></script><script src="config.js"></script><script src="js/net.js"></script>
 <script src="js/common.js"></script><script src="js/sound.js"></script><script src="js/fire.js"></script><script src="js/fx.js"></script><script src="js/guest.js"></script>
 <script>
-let v = null, off = 0, drawn = '', frame = '', swapAt = -1, shownTurn = null, res = null, lostSeen = null, val = { a: '', w: '', n: '', d: '' }, slot = 'n', askKey = '', busy = false, ended = false, bad = 0;
+let v = null, off = 0, drawn = '', frame = '', swapAt = -1, shownTurn = null, res = null, lostSeen = null, val = { a: '', w: '', n: '', d: '', s: [] }, slot = 'n', askKey = '', busy = false, ended = false, bad = 0;
 // 소식 사이에도 시계가 부드럽게 가도록 받은 때부터 흐른 시간을 더한다
 const run = () => v?.phase === 'run', el = () => v.el + (run() ? performance.now() - off : 0), me = () => v.teams[v.me.team];
 function turn() { const e = Math.max(0, Math.min(el(), v.dur - 1)), T = v.turnSec * 1000, k = Math.floor(e / T); return { k, left: Math.min(T - e % T, v.dur - e), last: (k + 1) * T >= v.dur, no: k % me().size + 1, next: (k + 1) % me().size + 1 }; }
@@ -79,19 +80,21 @@ function play() {
     setTimeout(() => { const b = $('#ok'); if (b) { b.disabled = false; b.focus(); } }, 2500); return; // 막 찍지 못하게 잠깐 쉰다
   }
   if (!a) { $('#quiz').innerHTML = ''; return; }
-  val = { a: '', w: '', n: '', d: '' }; slot = 'n'; const t = v.tiles[a.tile], O = a.mode === 'opts', sign = O && a.opts.every(o => o.length === 1) && a.opts.length === 3, two = O && a.opts.every(o => o.length <= 14);
+  val = { a: '', w: '', n: '', d: '', s: [] }; slot = 'n'; const t = v.tiles[a.tile], P = a.mode === 'tap', O = a.mode === 'opts', sign = O && a.opts.every(o => o.length === 1) && a.opts.length === 3, two = O && a.opts.every(o => o.length <= 14);
   const keys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button class="btn" data-key="${n}">${n}</button>`).join('') + (a.mode === 'num' ? '<button class="btn" data-key=".">.</button>' : '<button class="btn" data-key="next" style="font-size:25px">다음 칸</button>') + '<button class="btn" data-key="0">0</button><button class="btn" data-key="back" style="font-size:27px">지우기</button>';
-  $('#quiz').innerHTML = `<div class="card quiz ${O ? 'one' : ''}"><div class="paper"><div class="hd"><span>${isFire ? t.gold ? '도성 옆 봉수대 · 어려운 문제' : '봉수대에 불 붙이기' : `${t.no}번 땅${t.gold ? ' · 보물 2점' : ''}`}</span>${a.retry ? '<span class="cnt">다시 나온 문제</span>' : ''}<button class="btn" data-act="shut">${W('다른 땅 고르기', '다른 봉수대 고르기')}</button></div><div class="q" id="q"><div>${rich(a.q, a.frac)}</div></div>${O ? `<div class="opts ${sign ? 'three' : two ? 'two' : ''}">${a.opts.map((o, i) => `<button class="btn" data-opt="${i}">${sign ? '' : NUM[i] + ' '}${rich(o, a.frac)}</button>`).join('')}</div>` : ''}</div>${O ? '' : `<div class="side">${a.mode === 'text' ? '<input id="txt" maxlength="100" autocomplete="off" placeholder="' + (/[㉮-㉻]/.test(a.q) ? '㉮는 가로 써요' : '답 쓰기') + '" aria-label="답">' : `<div class="out" id="out"></div><div class="keys">${keys}</div>`}<button class="btn main go" data-act="answer">답 확인</button></div>`}</div>`;
-  fitText($('#q'), 66); out(); if (a.mode === 'text') $('#txt').focus();
+  $('#quiz').innerHTML = `<div class="card quiz ${O || P ? 'one' : ''}"><div class="paper ${P ? 'tapq' : ''}"><div class="hd"><span>${isFire ? t.gold ? '도성 옆 봉수대 · 어려운 문제' : '봉수대에 불 붙이기' : `${t.no}번 땅${t.gold ? ' · 보물 2점' : ''}`}</span>${a.retry ? '<span class="cnt">다시 나온 문제</span>' : ''}<button class="btn" data-act="shut">${W('다른 땅 고르기', '다른 봉수대 고르기')}</button></div><div class="q" id="q"><div>${rich(a.q, a.frac)}</div></div>${O ? `<div class="opts ${sign ? 'three' : two ? 'two' : ''}">${a.opts.map((o, i) => `<button class="btn" data-opt="${i}">${sign ? '' : NUM[i] + ' '}${rich(o, a.frac)}</button>`).join('')}</div>` : ''}${P ? `<div class="tap" id="tap"></div><div class="acts">${a.tap === 'all' ? '' : '<button class="btn" data-act="undo">하나 되돌리기</button>'}<button class="btn main" data-act="answer">답 확인</button></div>` : ''}</div>${O || P ? '' : `<div class="side">${a.mode === 'text' ? '<input id="txt" maxlength="100" autocomplete="off" placeholder="' + (/[㉮-㉻]/.test(a.q) ? '㉮는 가로 써요' : '답 쓰기') + '" aria-label="답">' : `<div class="out" id="out"></div><div class="keys">${keys}</div>`}<button class="btn main go" data-act="answer">답 확인</button></div>`}</div>`;
+  fitText($('#q'), P ? 46 : 66); if (P) drawTap(); out(); if (a.mode === 'text') $('#txt').focus();
 }
 function out() { const o = $('#out'); if (!o) return; const a = v.me.ask, s = (k, n) => `<button class="slot ${slot === k ? 'on' : ''}" data-slot="${k}" aria-label="${n}">${val[k]}</button>`; o.innerHTML = a.mode === 'num' ? `<span>${val.a || '&nbsp;'}</span>${a.unit ? `<span style="font-size:36px;color:var(--sub)">${esc(a.unit)}</span>` : ''}` : `<div class="fbox">${s('w', '자연수')}<div class="c">${s('n', '분자')}<hr>${s('d', '분모')}</div></div>`; }
+function pressed(i) { const a = v.me.ask; val.s = TAP.toggle(a, val.s, i); drawTap(); $(`[data-tap="${i}"]`)?.focus({ preventScroll: true }); }
+function drawTap() { $('#tap').innerHTML = TAP.html(v.me.ask, val.s); const u = $('[data-act=undo]'); if (u) u.disabled = !val.s.length; }
 function key(k) {
   const a = v?.me?.ask; if (!a || blocked() || !['num', 'frac'].includes(a.mode)) return; const f = a.mode === 'num' ? 'a' : slot;
   if (k === 'next') slot = { w: 'n', n: 'd', d: 'w' }[slot]; else if (k === 'back') val[f] = val[f].slice(0, -1); else if (k === '.' ? f === 'a' && !val.a.includes('.') && val.a : val[f].length < (f === 'a' ? 9 : 4)) val[f] += k; out();
 }
 function answer() {
   const a = v?.me?.ask; if (!a || blocked()) return; let s;
-  if (a.mode === 'text') s = $('#txt').value.trim(); else if (a.mode === 'num') s = val.a; else { if (!!val.n !== !!val.d) return say(val.n ? '분모도 써 주세요.' : '분자도 써 주세요.'); if (val.d && +val.d === 0) return say('분모는 0이 될 수 없어요.'); s = [val.w, val.n && `${+val.n}/${+val.d}`].filter(Boolean).join(' '); }
+  if (a.mode === 'tap') { const m = TAP.left(a, val.s); if (m) return say(m); s = val.s.join(); } else if (a.mode === 'text') s = $('#txt').value.trim(); else if (a.mode === 'num') s = val.a; else { if (!!val.n !== !!val.d) return say(val.n ? '분모도 써 주세요.' : '분자도 써 주세요.'); if (val.d && +val.d === 0) return say('분모는 0이 될 수 없어요.'); s = [val.w, val.n && `${+val.n}/${+val.d}`].filter(Boolean).join(' '); }
   if (!s) return say('답을 써 주세요.'); send('answer', { tile: a.tile, a: s });
 }
 const blocked = () => performance.now() < swapAt || !run() || el() < 0;
@@ -110,17 +113,18 @@ function tick() {
 }
 setInterval(() => v && tick(), 200);
 const ACT = {
+  undo() { if (!blocked() && v.me.ask?.mode === 'tap') { val.s = val.s.slice(0, -1); drawTap(); } },
   async join(x, force) { const j = await send('join', { team: +x, force: !!force }); if (j?.taken) { if (confirm('이 모둠에는 이미 다른 기기가 들어와 있어요. 이 기기로 바꿀까요?')) ACT.join(x, true); } else if (j) shownTurn = null; },
   leave() { send('leave', {}); }, full, shut() { if (!blocked()) send('close', {}); }, ok() { res = null; askKey = '?'; draw(); }, answer
 };
 document.addEventListener('click', e => {
-  const x = e.target.closest('[data-act],[data-tile],[data-key],[data-opt],[data-slot]'); if (!x || x.disabled) return; const d = x.dataset;
-  if (d.act) ACT[d.act](d.v); else if (d.tile) { if (!blocked() && !v.me.ask && !res) send('open', { tile: +d.tile }); } else if (d.key) key(d.key); else if (d.slot) { slot = d.slot; out(); } else if (d.opt && !blocked()) { const a = v.me.ask; send('answer', { tile: a.tile, a: a.opts[+d.opt] }); }
+  const x = e.target.closest('[data-act],[data-tile],[data-key],[data-opt],[data-slot],[data-tap]'); if (!x || x.disabled) return; const d = x.dataset;
+  if (d.act) ACT[d.act](d.v); else if (d.tile) { if (!blocked() && !v.me.ask && !res) send('open', { tile: +d.tile }); } else if (d.key) key(d.key); else if (d.slot) { slot = d.slot; out(); } else if (d.tap) { if (!blocked()) pressed(+d.tap); } else if (d.opt && !blocked()) { const a = v.me.ask; send('answer', { tile: a.tile, a: a.opts[+d.opt] }); }
 });
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || !v?.me) return;
   if (e.key === 'Enter' && e.target.dataset?.tile) return e.target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-  if (!v.me.ask) return; if (e.key === 'Enter' && !e.isComposing) { if (e.target.tagName === 'BUTTON' && e.target.dataset.act !== 'answer') { if (e.target.dataset.act || e.target.dataset.opt) return; } e.preventDefault(); return answer(); }
+  if (!v.me.ask) return; if (e.key === 'Enter' && !e.isComposing) { if (e.target.tagName === 'BUTTON' && e.target.dataset.act !== 'answer') { if (e.target.dataset.act || e.target.dataset.opt || e.target.dataset.tap) return; } e.preventDefault(); return answer(); }
   if (e.target.tagName === 'INPUT') return; if (/^[0-9.]$/.test(e.key)) key(e.key); else if (e.key === 'Backspace') { e.preventDefault(); key('back'); } else if (e.key === '/' || e.key === 'Tab' && v.me.ask.mode === 'frac') { e.preventDefault(); key('next'); }
 });
 addEventListener('resize', fitStage); fitStage(); Guest.start(j => { if (!busy) take(j); }, m => say(m));
