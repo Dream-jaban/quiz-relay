@@ -4,7 +4,9 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const two = n => String(n).padStart(2, '0'), clockText = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${two(s % 60)}`; };
 const NUM = '①②③④⑤';
 // '2 1/3', '□/20'을 세로 분수로
-const rich = (s, frac = true) => { let h = esc(s); if (frac) h = h.replace(/(?<![\d/.])(\d{1,3} )?(\d{1,4}|□)\/(\d{1,4}|□)(?![\d/])/g, (_, w, a, b) => `<span class="fr">${w ? `<i>${w.trim()}</i>` : ''}<span><b>${a}</b><b>${b}</b></span></span>`); return h.replace(/\n/g, '<br>'); };
+const rich = (s, frac = true) => { let h = esc(s); if (frac) h = h.replace(/(?<![\d/.])(\d{1,3} )?(\d{1,4}|□)\/(\d{1,4}|□)(?![\d/])/g, (_, w, a, b) => `<span class="fr">${w ? `<i>${w.trim()}</i>` : ''}<span><b>${a}</b><b>${b}</b></span></span>`); return tableRows(h).replace(/\n/g, '<br>'); };
+// 칸을 |로 나눈 줄이 이어지면 표로 보여 준다. <p>와 <small> 안에도 들어가서 span으로 만든다
+const tableRows = h => h.replace(/(?:^|\n)([^\n]*\|[^\n]*(?:\n[^\n]*\|[^\n]*)+)(?:\n|$)/g, (_, t) => { const R = t.split('\n').filter(l => !/^[\s|:-]+$/.test(l)).map(l => l.trim().replace(/^\||\|$/g, '').split('|').map(x => x.trim())), n = Math.max(...R.map(r => r.length)); return `<span class="tb" style="grid-template-columns:repeat(${n},auto)">${R.map((r, y) => Array.from({ length: n }, (_, x) => `<span class="${y && x ? '' : 'th'}">${r[x] ?? ''}</span>`).join('')).join('')}</span>`; });
 const PAINT = { land: ['#cf4538', '#2f6cc0', '#f4c021', '#2e8b57', '#7a52b3', '#ea7a2a', '#e0699c', '#3d4a63'], fire: ['#b5301f', '#1f5796', '#b87908', '#2c7044', '#74418c', '#2f2a2a', '#b34f7c', '#2f7f8a'] };
 let COLORS = PAINT.land, isFire = false; const fg = t => t === 2 && !isFire ? '#3d2418' : '#fff';
 // 땅 차지하기와 봉수대 잇기는 색, 글꼴, 말이 다르다

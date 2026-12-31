@@ -1,7 +1,7 @@
 // 문제: 선생님이 넣은 문제 묶음과, 숫자를 바꿔 가며 만드는 수학 문제. 답 확인도 여기서 한다
 (function (root) {
   const NUM_RE = /^(-?\d+(?:\.\d+)?)\s*([^\d\s,./]{0,6}[²³]?)$/, FRAC_RE = /^(?:(\d+) )?(\d+)\/(\d+)$/;
-  const one = s => String(s).trim().split(/\s+/).join(' '), squeeze = s => { const t = String(s).normalize('NFC').replace(/\s+/g, '').toLowerCase(); return t.replace(/[·ㆍ'"“”‘’()]/g, '').replace(/[.!?]+$/, '') || t; }; // 띄어쓰기, 따옴표, 괄호, 끝의 마침표는 보지 않는다
+  const one = s => String(s).trim().split(/\s+/).join(' '), squeeze = s => { const t = String(s).normalize('NFKC').replace(/\s+/g, '').replace(/(?<!\d),|,(?!\d)|→/g, '').toLowerCase(); return t.replace(/[·ㆍ'"“”‘’()]/g, '').replace(/[.!?]+$/, '') || t; }; // 띄어쓰기, 따옴표, 괄호, 끝의 마침표, 글자 사이의 쉼표는 보지 않고, ㉯는 자판으로 쓴 '나'와 같게 본다
   // 답을 넣는 방법: opts(보기 고르기) · num(숫자판, 단위) · frac(분수판) · text(글자)
   function mode(it) { if (it.opts.length) return ['opts', '']; if (it.same || it.frac && FRAC_RE.test(it.a)) return ['frac', '']; const m = NUM_RE.exec(it.a); return m ? ['num', m[2]] : ['text', '']; }
   function parseFrac(s) { s = one(s); const m = FRAC_RE.exec(s); if (m) { const w = +(m[1] || 0), n = +m[2], d = +m[3]; return d > 0 && d < 1e6 && n < 1e6 && w < 1e6 ? [w * d + n, d] : null; } return /^\d{1,6}$/.test(s) ? [+s, 1] : null; }
