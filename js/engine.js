@@ -114,7 +114,9 @@
     free1(t, any) { const now = this.el(); return this.tiles.some((y, j) => this.own[j] !== t && !y.base && !y.city && !this.safe(j) && this.lock[j] <= now && !(this.teams[t].block[j] > now) && (any || this.touch(t, j))); }
     draw(m, hard) {
       m.n++; const k = m.retry.findIndex(a => a.due <= m.n); if (k >= 0) return m.retry.splice(k, 1)[0];
-      if (this.opt.source === 'gen') { const g = this.opt.gens; this.pool.push(Quiz.gen(g[this.r(0, g.length - 1)], (a, b) => this.r(a, b), hard)); return { it: this.pool.length - 1, tries: 0 }; }
+      if (this.opt.source === 'gen') { const g = this.opt.gens; const past = m.past ||= []; let x; // 이 모둠에 이미 낸 문제는 다시 내지 않는다. 남은 것이 거의 없을 때만 다시 나온다
+        for (let i = 0; i < 40; i++) { x = Quiz.gen(g[this.r(0, g.length - 1)], (a, b) => this.r(a, b), hard && i < 25); if (!past.some(j => this.pool[j].q === x.q && String(this.pool[j].opts) === String(x.opts))) break; }
+        past.push(this.pool.push(x) - 1); return { it: this.pool.length - 1, tries: 0 }; }
       if (!m.deck.length) m.deck = shuffle(this.items.map((_, i) => i), this.R); const i = m.deck.splice(Math.max(0, m.deck.findIndex(d => !!this.items[d].hard === !!hard)), 1)[0]; // 보물 땅에는 어려운 문제를 먼저
       let p = this.pool.findIndex(x => x.src === i); if (p < 0) { this.pool.push({ ...this.items[i], src: i }); p = this.pool.length - 1; } return { it: p, tries: 0 };
     }

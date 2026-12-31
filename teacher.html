@@ -13,7 +13,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;pad
 .sample{width:auto;border:1px solid #b99e80;font-size:14px}.sample td,.sample th{border:1px solid #cdb79a;padding:3px 10px}#paste{width:100%;height:120px;margin-top:10px}.bad{color:var(--red)}
 .vol{display:flex;gap:12px;align-items:center;margin-top:8px;font-size:18px}.vol>span{width:90px}.vol input{flex:0 1 380px;height:32px;padding:0;border:0;accent-color:var(--ink);cursor:pointer}.vol output{width:52px;text-align:right}
 </style></head><body><main id="m"></main><div id="say" role="status" hidden></div>
-<script src="js/units.js"></script><script src="js/quiz.js"></script><script src="js/prompt.js"></script><script src="js/engine.js"></script><script src="js/common.js"></script><script src="js/sound.js"></script><script src="js/store.js"></script><script src="js/pick.js"></script>
+<script src="js/units.js"></script><script src="js/bank.js"></script><script src="js/quiz.js"></script><script src="js/prompt.js"></script><script src="js/engine.js"></script><script src="js/common.js"></script><script src="js/sound.js"></script><script src="js/store.js"></script><script src="js/pick.js"></script>
 <script>
 let D = null, o = null, tab = 'play', cur = '', paste = '', found = null, ai = { grade: 5, sub: '', unit: '', key: '', n: 30, kind: 'write' };
 const post = async (p, b) => { try { return Store[p](b); } catch (e) { say(e.message); return null; } };

@@ -3,7 +3,7 @@
   const NUM_RE = /^(-?\d+(?:\.\d+)?)\s*([^\d\s,./]{0,6}[²³]?)$/, FRAC_RE = /^(?:(\d+) )?(\d+)\/(\d+)$/;
   const one = s => String(s).trim().split(/\s+/).join(' '), squeeze = s => { const t = String(s).normalize('NFKC').replace(/\s+/g, '').replace(/(?<!\d),|,(?!\d)|→/g, '').toLowerCase(); return t.replace(/[·ㆍ'"“”‘’()]/g, '').replace(/[.!?]+$/, '') || t; }; // 띄어쓰기, 따옴표, 괄호, 끝의 마침표, 글자 사이의 쉼표는 보지 않고, ㉯는 자판으로 쓴 '나'와 같게 본다
   // 답을 넣는 방법: opts(보기 고르기) · num(숫자판, 단위) · frac(분수판) · text(글자)
-  function mode(it) { if (it.opts.length) return ['opts', '']; if (it.same || it.frac && FRAC_RE.test(it.a)) return ['frac', '']; const m = NUM_RE.exec(it.a); return m ? ['num', m[2]] : ['text', '']; }
+  function mode(it) { if (it.opts.length) return ['opts', '']; if (it.same || it.red || it.frac && FRAC_RE.test(it.a)) return ['frac', '']; const m = NUM_RE.exec(it.a); return m ? ['num', m[2]] : ['text', '']; }
   function parseFrac(s) { s = one(s); const m = FRAC_RE.exec(s); if (m) { const w = +(m[1] || 0), n = +m[2], d = +m[3]; return d > 0 && d < 1e6 && n < 1e6 && w < 1e6 ? [w * d + n, d] : null; } return /^\d{1,6}$/.test(s) ? [+s, 1] : null; }
   // 학생 답을 읽는 방법: 그대로, 그리고 사람 이름 뒤의 호칭을 뗀 것 (이순신 장군 → 이순신)
   const forms = s => { const t = squeeze(s), u = t.replace(/(장군|대왕|임금|선생)님?$/, ''); return u && u !== t ? [t, u] : [t]; };
@@ -11,7 +11,7 @@
     ans = String(ans ?? '').trim(); if (!ans || ans.length > 100) return false; const [m, unit] = mode(it);
     if (m === 'opts') return ans === it.a;
     if (m === 'num') { const b = unit && ans.endsWith(unit) ? ans.slice(0, -unit.length).trim() : ans; return /^-?(\d+\.?\d*|\.\d+)$/.test(b) && Math.abs(+NUM_RE.exec(it.a)[1] - +b) < 1e-9; }
-    if (m === 'frac') { if (!it.same) return one(ans) === it.a; const x = parseFrac(ans), y = parseFrac(it.a); return !!x && !!y && x[0] * y[1] === y[0] * x[1]; }
+    if (m === 'frac') { if (!it.same && !it.red) return one(ans) === it.a; const f = FRAC_RE.exec(one(ans)); if (it.red && f && gcd(+f[2], +f[3]) > 1) return false; const x = parseFrac(ans), y = parseFrac(it.a); return !!x && !!y && x[0] * y[1] === y[0] * x[1]; }
     const keys = it.a.split(' 또는 ').map(squeeze), mine = forms(ans);
     return keys.some((a, i) => mine.includes(a) || keys.some((b, j) => i !== j && mine[0] === a + b)); // 맞는 이름 둘을 이어 써도 맞다 (태조 이성계)
   }
@@ -66,6 +66,9 @@
   ].map(([id, name, eg, make]) => ({ id, name, eg, make, pick: id === 'compare' })); // pick: 늘 보기에서 고르는 유형
   // 단원마다 유형을 모은다. 단원 안에 글자만 있으면 위에 있는 유형이다
   const UNITS = (root.Units || require('./units.js').Units)({ gcd, lcm, fracStr, proper, calc, wa, eul, ro }).map(u => ({ key: u.key, name: u.name, gens: u.types.map(t => { if (typeof t === 'string') return t; const [id, name, eg, make, pick] = t; GENS.push({ id, name, eg, make, pick: !!pick }); return id; }) }));
+  // 단원 정리 문제: 달밤 문방구의 문제에서 뽑는다. 숫자가 바뀌지 않으므로 이미 푼 반은 이 유형만 빼고 고를 수 있다
+  const BANK = root.Bank || (typeof require === 'function' ? require('./bank.js').Bank : {}); // 브라우저에 옛 화면이 남아 bank.js가 없어도 열린다
+  for (const u of UNITS) { const L = BANK[u.key], id = 'z' + u.key.replace(/-/g, ''); if (!L) continue; GENS.push({ id, name: '단원 정리 문제', eg: `문장과 그림이 있는 문제 ${L.length}개`, pick: false, make: (r, h) => { const l = L.filter(x => x.h === !!h), { h: _, ...x } = (l.length ? l : L)[r(0, (l.length || L.length) - 1)]; return x; } }); u.gens.push(id); }
   function gen(id, r, hard) { const g = GENS.find(x => x.id === id); return { opts: [], note: '', ...g.make(r, hard), hard, frac: true, kind: g.name }; }
   root.Quiz = { mode, check, near, parseFrac, GENS, UNITS, gen };
 })(typeof window === 'undefined' ? module.exports : window);

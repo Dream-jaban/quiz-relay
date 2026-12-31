@@ -4,20 +4,20 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const two = n => String(n).padStart(2, '0'), clockText = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${two(s % 60)}`; };
 const NUM = '①②③④⑤';
 // '2 1/3', '□/20'을 세로 분수로
-// 문제 글 끝의 [[그림{…}]]을 그림으로. p 색칠한 도형, b 하얀 도형, o 선, d 점선, r 빨간 선, l 옅은 선, g 모눈, t 글자. 크기를 em으로 정해서 글자와 함께 줄어든다
+// 문제 글 끝의 [[그림{…}]]을 그림으로. p 색칠한 도형, b 하얀 도형, o 선, d 점선, r 빨간 선, l 옅은 선, g 모눈, c 빨간 점, t 글자. 크기를 em으로 정해서 글자와 함께 줄어든다
 const FIG = /\n?\[\[그림(\{.*\})\]\]$/;
 function figure(s) {
   let f; try { f = JSON.parse(s); } catch (e) { return ''; } const list = k => (Array.isArray(f[k]) ? f[k] : []).map(p => p.map(Number)), n = v => +(+v).toFixed(2);
   const [gx, gy, gX, gY] = (f.g || []).map(Number), grid = f.g ? [...Array.from({ length: gX - gx + 1 }, (_, i) => [gx + i, gy, gx + i, gY]), ...Array.from({ length: gY - gy + 1 }, (_, i) => [gx, gy + i, gX, gy + i])] : [];
-  const L = { l: [...grid, ...list('l')], p: list('p'), b: list('b'), o: list('o'), d: list('d'), r: list('r') }, T = (f.t || []).map(([x, y, w]) => [+x, +y, String(w)]), P = Object.values(L).flat(2); if (!P.length) return '';
-  const xs = [], ys = []; for (const p of Object.values(L).flat()) p.forEach((v, i) => (i % 2 ? ys : xs).push(v));
+  const L = { l: [...grid, ...list('l')], p: list('p'), b: list('b'), o: list('o'), d: list('d'), r: list('r') }, dot = list('c'), T = (f.t || []).map(([x, y, w]) => [+x, +y, String(w)]), P = [...Object.values(L), dot].flat(2); if (!P.length) return '';
+  const xs = [], ys = []; for (const p of [...Object.values(L), dot].flat()) p.forEach((v, i) => (i % 2 ? ys : xs).push(v));
   let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = 1, fs = 1;
   const fit = () => Math.min(12 / (x1 - x0), 5.6 / (y1 - y0), 1.7), len = w => [...w].reduce((a, c) => a + (c.charCodeAt() > 255 ? 1 : .58), 0) / 2; k = fit(); fs = .74 / k;
 const B = [x0, x1, y0, y1];
   for (let i = 0; i < 3; i++) { [x0, x1, y0, y1] = B; for (const [x, y, w] of T) { x0 = Math.min(x0, x - len(w) * fs); x1 = Math.max(x1, x + len(w) * fs); y0 = Math.min(y0, y - fs * .6); y1 = Math.max(y1, y + fs * .6); } k = fit(); fs = .74 / k; }
   const u = .045 / k, m = u * 1.5; x0 -= m; y0 -= m; x1 += m; y1 += m;
   const poly = (k2, a) => L[k2].map(p => `<polygon points="${p.map(n).join(' ')}" ${a}/>`).join(''), line = (k2, a) => L[k2].map(p => `<polyline points="${p.map(n).join(' ')}" fill="none" ${a}/>`).join('');
-  return `<svg class="fig" viewBox="${n(x0)} ${n(y0)} ${n(x1 - x0)} ${n(y1 - y0)}" style="width:${n((x1 - x0) * k)}em;height:${n((y1 - y0) * k)}em" stroke-width="${u.toFixed(3)}" stroke-linejoin="round" stroke-linecap="round" role="img" aria-label="문제의 그림">${line('l', 'stroke="#d8c6a8"')}${poly('p', 'fill="#ffd97a" stroke="#3d2418"')}${poly('b', 'fill="#fff"')}${line('o', 'stroke="#3d2418"')}${line('d', `stroke="#3d2418" stroke-dasharray="${(u * 4).toFixed(3)} ${(u * 3.4).toFixed(3)}"`)}${L.r.map(p => `<polyline points="${p.map(n).join(' ')}" fill="none" stroke="#cf3a2c" stroke-width="${(u * 1.9).toFixed(3)}"/>`).join('')}${T.map(([x, y, w]) => `<text x="${n(x)}" y="${n(y)}" font-size="${fs.toFixed(3)}" text-anchor="middle" dominant-baseline="central" fill="#3d2418" stroke="none">${esc(w)}</text>`).join('')}</svg>`;
+  return `<svg class="fig" viewBox="${n(x0)} ${n(y0)} ${n(x1 - x0)} ${n(y1 - y0)}" style="width:${n((x1 - x0) * k)}em;height:${n((y1 - y0) * k)}em" stroke-width="${u.toFixed(3)}" stroke-linejoin="round" stroke-linecap="round" role="img" aria-label="문제의 그림">${line('l', 'stroke="#d8c6a8"')}${poly('p', 'fill="#ffd97a" stroke="#3d2418"')}${poly('b', 'fill="#fff"')}${line('o', 'stroke="#3d2418"')}${line('d', `stroke="#3d2418" stroke-dasharray="${(u * 4).toFixed(3)} ${(u * 3.4).toFixed(3)}"`)}${L.r.map(p => `<polyline points="${p.map(n).join(' ')}" fill="none" stroke="#cf3a2c" stroke-width="${(u * 1.9).toFixed(3)}"/>`).join('')}${dot.map(([x, y]) => `<circle cx="${n(x)}" cy="${n(y)}" r="${(u * 2.4).toFixed(3)}" fill="#cf3a2c"/>`).join('')}${T.map(([x, y, w]) => `<text x="${n(x)}" y="${n(y)}" font-size="${fs.toFixed(3)}" text-anchor="middle" dominant-baseline="central" fill="#3d2418" stroke="none">${esc(w)}</text>`).join('')}</svg>`;
 }
 const rich = (s, frac = true) => { s = String(s ?? ''); const pic = FIG.exec(s); let h = esc(pic ? s.slice(0, pic.index) : s).replace(/(\d) (?=(?:[cmk]?m|m?L|k?g|t)(?![a-z]))/g, '$1\u00a0'); if (frac) h = h.replace(/(?<![\d/.])(\d{1,3} )?(\d{1,4}|□)\/(\d{1,4}|□)(?![\d/])/g, (_, w, a, b) => `<span class="fr">${w ? `<i>${w.trim()}</i>` : ''}<span><b>${a}</b><b>${b}</b></span></span>`); return tableRows(h).replace(/\n/g, '<br>') + (pic ? figure(pic[1]) : ''); };
 // 칸을 |로 나눈 줄이 이어지면 표로 보여 준다. <p>와 <small> 안에도 들어가서 span으로 만든다
