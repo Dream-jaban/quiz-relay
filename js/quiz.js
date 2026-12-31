@@ -63,7 +63,9 @@
       return { q: q + '의 넓이는 몇 cm²일까요?', a: v + ' cm²' };
     }],
     ['avg', '평균 구하기', '7, 9, 6, 10의 평균', (r, h) => { const n = h ? 5 : 3, m = r(6, h ? 60 : 15); for (; ;) { const v = Array.from({ length: n - 1 }, () => m + r(-2, 2)), last = m * n - v.reduce((s, x) => s + x, 0); v.push(last); if (last >= 0 && v.some(x => x !== m)) return { q: v.join(', ') + '의 평균을 구하세요.', a: String(m) }; } }]
-  ].map(([id, name, eg, make]) => ({ id, name, eg, make }));
+  ].map(([id, name, eg, make]) => ({ id, name, eg, make, pick: id === 'compare' })); // pick: 늘 보기에서 고르는 유형
+  // 단원마다 유형을 모은다. 단원 안에 글자만 있으면 위에 있는 유형이다
+  const UNITS = (root.Units || require('./units.js').Units)({ gcd, lcm, fracStr, proper, calc, wa, eul, ro }).map(u => ({ key: u.key, name: u.name, gens: u.types.map(t => { if (typeof t === 'string') return t; const [id, name, eg, make, pick] = t; GENS.push({ id, name, eg, make, pick: !!pick }); return id; }) }));
   function gen(id, r, hard) { const g = GENS.find(x => x.id === id); return { opts: [], note: '', ...g.make(r, hard), hard, frac: true, kind: g.name }; }
-  root.Quiz = { mode, check, near, parseFrac, GENS, gen };
+  root.Quiz = { mode, check, near, parseFrac, GENS, UNITS, gen };
 })(typeof window === 'undefined' ? module.exports : window);
