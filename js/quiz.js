@@ -66,9 +66,9 @@
   ].map(([id, name, eg, make]) => ({ id, name, eg, make, pick: id === 'compare' })); // pick: 늘 보기에서 고르는 유형
   // 단원마다 유형을 모은다. 단원 안에 글자만 있으면 위에 있는 유형이다
   const UNITS = (root.Units || require('./units.js').Units)({ gcd, lcm, fracStr, proper, calc, wa, eul, ro }).map(u => ({ key: u.key, name: u.name, gens: u.types.map(t => { if (typeof t === 'string') return t; const [id, name, eg, make, pick] = t; GENS.push({ id, name, eg, make, pick: !!pick }); return id; }) }));
-  // 단원 정리 문제: 달밤 문방구의 문제에서 뽑는다. 숫자가 바뀌지 않으므로 이미 푼 반은 이 유형만 빼고 고를 수 있다
+  // 단원 종합 문제: 달밤 문방구의 문제에서 뽑는다. 숫자가 바뀌지 않으므로 이미 푼 반은 이 유형만 빼고 고를 수 있다
   const BANK = root.Bank || (typeof require === 'function' ? require('./bank.js').Bank : {}); // 브라우저에 옛 화면이 남아 bank.js가 없어도 열린다
-  for (const u of UNITS) { const L = BANK[u.key], id = 'z' + u.key.replace(/-/g, ''); if (!L) continue; GENS.push({ id, name: '단원 정리 문제', eg: `문장과 그림이 있는 문제 ${L.length}개`, pick: false, make: (r, h) => { const l = L.filter(x => x.h === !!h), { h: _, ...x } = (l.length ? l : L)[r(0, (l.length || L.length) - 1)]; return x; } }); u.gens.push(id); }
+  for (const u of UNITS) { const L = BANK[u.key], id = 'z' + u.key.replace(/-/g, ''); if (!L) continue; GENS.push({ id, name: '단원 종합 문제', eg: `단원 전체에서 고른 문제 ${L.length}개`, pick: false, make: (r, h) => { const l = L.filter(x => x.h === !!h), { h: _, ...x } = (l.length ? l : L)[r(0, (l.length || L.length) - 1)]; return x; } }); u.gens.push(id); }
   function gen(id, r, hard) { const g = GENS.find(x => x.id === id); return { opts: [], note: '', ...g.make(r, hard), hard, frac: true, kind: g.name }; }
   root.Quiz = { mode, check, near, parseFrac, GENS, UNITS, gen };
 })(typeof window === 'undefined' ? module.exports : window);
